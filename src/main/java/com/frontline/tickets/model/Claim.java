@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 
-public record Claim(long id,
+public record Claim(Long id,
                     String idempotencyKey ,
                     Long eventId,
                     Long ticketTypeId,
