@@ -60,13 +60,13 @@ These are the answers to the POST request:
 | Code | Meaning |
 | --- | --- |
 | `201 Created` | A new ticket was issued. The `Location` header holds the URI of the claim |
-| `200 OK` | This is a retry. Here is the ticket you already have |
+| `200 OK` | This is a retry. Here is the ticket you already have. The `Location` header holds the URI of that claim |
 | `400 Bad Request` | The key is missing or blank, or a field in the body is wrong |
 | `404 Not Found` | The event or the ticket type does not exist |
 | `409 Conflict` | This ticket type is sold out, or the event has already started |
 | `422 Unprocessable Content` | This key was already used with different details |
 
-**Why does a retry get `200` and not `201`?** `201` means that the request created something. A retry creates nothing. The claim in the body is the same in both cases, so the website can show the ticket either way. The links may differ, because they show what the buyer can do now.
+**Why does a retry get `200` and not `201`?** `201` means that the request created something. A retry creates nothing. The claim in the body and the `Location` header are the same in both cases, so the website can show the ticket either way. The links may differ, because they show what the buyer can do now.
 
 Example of a successful answer:
 

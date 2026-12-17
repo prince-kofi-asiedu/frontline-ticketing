@@ -120,7 +120,7 @@ Each code tells the website what to do next.
 | Code | When | Why this code |
 | --- | --- | --- |
 | `201 Created` | A new ticket was issued | The request created a claim, and `Location` says where it is |
-| `200 OK` | A retry | Nothing new was created. The body holds the first claim, so the website can show the ticket |
+| `200 OK` | A retry | Nothing new was created. The body holds the first claim, so the website can show the ticket, and `Location` says where it is |
 | `400 Bad Request` | The key is missing or blank, or a field is wrong | The website must correct the request before it sends it again |
 | `404 Not Found` | The event or ticket type does not exist | The existing endpoints already answer this way |
 | `409 Conflict` | Sold out, or the event has started | The request is valid, but the current state of the event does not allow it |
