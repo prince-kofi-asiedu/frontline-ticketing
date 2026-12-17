@@ -1,5 +1,13 @@
 package com.frontline.tickets;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -12,9 +20,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 // The links in ticket type responses. Event 2 has one ticket type (id 3) with 5 places.
 @SpringBootTest
@@ -33,7 +38,8 @@ class TicketTypeLinksApiTest {
 
     @Test
     void aTicketTypeWithPlacesLinksToClaiming() throws Exception {
-        expectAllLinks(mockMvc.perform(get("/api/events/2/ticket-types/3")).andExpect(status().isOk()), 3);
+        expectAllLinks(mockMvc.perform(get("/api/events/2/ticket-types/3"))
+                .andExpect(status().isOk()), 3);
     }
 
     @Test
@@ -51,7 +57,7 @@ class TicketTypeLinksApiTest {
     @Test
     void onlyTheFullTicketTypeStopsOfferingClaiming() throws Exception {
         addVip();
-        fillTicketType3();
+        TestRequests.sellOutEvent2(mockMvc);
 
         mockMvc.perform(get("/api/events/2/ticket-types/3"))
                 .andExpect(status().isOk())
@@ -61,14 +67,16 @@ class TicketTypeLinksApiTest {
                 .andExpect(jsonPath("$._links.claim-ticket.href").value(CLAIMS));
         mockMvc.perform(get("/api/events/2/ticket-types").accept(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.ticket-types[0].id").value(3))
-                .andExpect(jsonPath("$._embedded.ticket-types[0]._links.claim-ticket").doesNotExist())
+                .andExpect(jsonPath("$._embedded.ticket-types[0]._links.claim-ticket")
+                        .doesNotExist())
                 .andExpect(jsonPath("$._embedded.ticket-types[1].id").value(4))
-                .andExpect(jsonPath("$._embedded.ticket-types[1]._links.claim-ticket.href").value(CLAIMS));
+                .andExpect(jsonPath("$._embedded.ticket-types[1]._links.claim-ticket.href")
+                        .value(CLAIMS));
     }
 
     @Test
     void aTicketTypeForAStartedEventDoesNotOfferClaiming() throws Exception {
-        moveEvent2To("2026-11-30T09:00:00");
+        moveEvent2To(TestRequests.BEFORE_NOW);
 
         mockMvc.perform(get("/api/events/2/ticket-types/3"))
                 .andExpect(status().isOk())
@@ -77,7 +85,8 @@ class TicketTypeLinksApiTest {
         mockMvc.perform(get("/api/events/2/ticket-types").accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded.ticket-types[0].id").value(3))
-                .andExpect(jsonPath("$._embedded.ticket-types[0]._links.claim-ticket").doesNotExist());
+                .andExpect(jsonPath("$._embedded.ticket-types[0]._links.claim-ticket")
+                        .doesNotExist());
     }
 
     @Test
@@ -87,8 +96,10 @@ class TicketTypeLinksApiTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaTypes.HAL_JSON))
                 .andExpect(jsonPath("$._embedded.ticket-types.length()").value(1))
                 .andExpect(jsonPath("$._embedded.ticket-types[0]._links.length()").value(2))
-                .andExpect(jsonPath("$._embedded.ticket-types[0]._links.self.href").value(TYPES + "/3"))
-                .andExpect(jsonPath("$._embedded.ticket-types[0]._links.claim-ticket.href").value(CLAIMS))
+                .andExpect(jsonPath("$._embedded.ticket-types[0]._links.self.href")
+                        .value(TYPES + "/3"))
+                .andExpect(jsonPath("$._embedded.ticket-types[0]._links.claim-ticket.href")
+                        .value(CLAIMS))
                 .andExpect(jsonPath("$._links.length()").value(2))
                 .andExpect(jsonPath("$._links.self.href").value(TYPES))
                 .andExpect(jsonPath("$._links.event.href").value(EVENT));
@@ -118,19 +129,7 @@ class TicketTypeLinksApiTest {
                 .andExpect(status().isCreated());
     }
 
-    private void fillTicketType3() throws Exception {
-        for (int i = 1; i <= 5; i++) {
-            mockMvc.perform(post("/api/events/2/claims")
-                            .header("Idempotency-Key", "key-" + i)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"ticketTypeId\":3,\"buyerName\":\"Ama Mensah\",\"buyerEmail\":\"ama@example.com\"}"))
-                    .andExpect(status().isCreated());
-        }
-    }
-
     private void moveEvent2To(String startsAt) throws Exception {
-        mockMvc.perform(put("/api/events/2").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Tech in Kumasi\",\"venue\":\"Kumasi City Hall\",\"startsAt\":\"" + startsAt + "\"}"))
-                .andExpect(status().isOk());
+        mockMvc.perform(TestRequests.moveEvent2To(startsAt)).andExpect(status().isOk());
     }
 }

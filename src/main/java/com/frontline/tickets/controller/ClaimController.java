@@ -1,28 +1,38 @@
 package com.frontline.tickets.controller;
 
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+
 import com.frontline.tickets.dto.ClaimRequest;
 import com.frontline.tickets.dto.ClaimResponse;
 import com.frontline.tickets.dto.ClaimResult;
 import com.frontline.tickets.service.ClaimService;
 import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.List;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.Link;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
-
-import java.net.URI;
-import java.util.List;
-
-import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 
 @RestController
 @RequestMapping("/api/events/{eventId}/claims")
 public class ClaimController {
+
+    public static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+
     private final ClaimService claimService;
 
-    public ClaimController(ClaimService claimService) { this.claimService = claimService; }
+    public ClaimController(ClaimService claimService) {
+        this.claimService = claimService;
+    }
 
     @GetMapping
     public CollectionModel<EntityModel<ClaimResponse>> list(@PathVariable Long eventId) {
@@ -39,9 +49,10 @@ public class ClaimController {
     }
 
     @PostMapping
-    public ResponseEntity<EntityModel<ClaimResponse>> create(@PathVariable Long eventId,
-                                                             @RequestHeader("Idempotency-Key") String key,
-                                                             @Valid @RequestBody ClaimRequest request) {
+    public ResponseEntity<EntityModel<ClaimResponse>> create(
+            @PathVariable Long eventId,
+            @RequestHeader(IDEMPOTENCY_KEY_HEADER) String key,
+            @Valid @RequestBody ClaimRequest request) {
         ClaimResult result = claimService.claim(eventId, key, request);
         EntityModel<ClaimResponse> body = withSelfLink(result.claim()).add(nextSteps(eventId));
         if (!result.created()) {
@@ -52,7 +63,6 @@ public class ClaimController {
         return ResponseEntity.created(location).body(body);
     }
 
-    // One claim plus its own address
     private EntityModel<ClaimResponse> withSelfLink(ClaimResponse claim) {
         return EntityModel.of(claim,
                 linkTo(ClaimController.class, claim.eventId()).slash(claim.id()).withSelfRel());
@@ -63,7 +73,7 @@ public class ClaimController {
             return List.of();
         }
         return List.of(
-                linkTo(ClaimController.class, eventId).withRel("claim-ticket"),
-                linkTo(TicketTypeController.class, eventId).withRel("ticket-types"));
+                linkTo(ClaimController.class, eventId).withRel(LinkRelations.CLAIM_TICKET),
+                linkTo(TicketTypeController.class, eventId).withRel(LinkRelations.TICKET_TYPES));
     }
 }
