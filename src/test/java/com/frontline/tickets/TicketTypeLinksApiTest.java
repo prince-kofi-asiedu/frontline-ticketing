@@ -6,6 +6,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
@@ -17,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // The links in ticket type responses. Event 2 has one ticket type (id 3) with 5 places.
 @SpringBootTest
+@Import(FixedClockConfig.class)
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class TicketTypeLinksApiTest {
@@ -65,6 +67,20 @@ class TicketTypeLinksApiTest {
     }
 
     @Test
+    void aTicketTypeForAStartedEventDoesNotOfferClaiming() throws Exception {
+        moveEvent2To("2026-11-30T09:00:00");
+
+        mockMvc.perform(get("/api/events/2/ticket-types/3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.length()").value(3))
+                .andExpect(jsonPath("$._links.claim-ticket").doesNotExist());
+        mockMvc.perform(get("/api/events/2/ticket-types").accept(MediaTypes.HAL_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.ticket-types[0].id").value(3))
+                .andExpect(jsonPath("$._embedded.ticket-types[0]._links.claim-ticket").doesNotExist());
+    }
+
+    @Test
     void listsTicketTypesWithLinksWhenAskedForHal() throws Exception {
         mockMvc.perform(get("/api/events/2/ticket-types").accept(MediaTypes.HAL_JSON))
                 .andExpect(status().isOk())
@@ -110,5 +126,11 @@ class TicketTypeLinksApiTest {
                             .content("{\"ticketTypeId\":3,\"buyerName\":\"Ama Mensah\",\"buyerEmail\":\"ama@example.com\"}"))
                     .andExpect(status().isCreated());
         }
+    }
+
+    private void moveEvent2To(String startsAt) throws Exception {
+        mockMvc.perform(put("/api/events/2").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Tech in Kumasi\",\"venue\":\"Kumasi City Hall\",\"startsAt\":\"" + startsAt + "\"}"))
+                .andExpect(status().isOk());
     }
 }

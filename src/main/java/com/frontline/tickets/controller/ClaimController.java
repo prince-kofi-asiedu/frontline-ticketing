@@ -59,7 +59,7 @@ public class ClaimController {
     }
 
     private List<Link> nextSteps(Long eventId) {
-        if (!claimService.hasTicketsLeft(eventId)) {
+        if (!claimService.canClaimForEvent(eventId)) {
             return List.of();
         }
         return List.of(

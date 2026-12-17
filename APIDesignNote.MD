@@ -63,7 +63,7 @@ These are the answers to the POST request:
 | `200 OK` | This is a retry. Here is the ticket you already have |
 | `400 Bad Request` | The key is missing or blank, or a field in the body is wrong |
 | `404 Not Found` | The event or the ticket type does not exist |
-| `409 Conflict` | This ticket type is sold out |
+| `409 Conflict` | This ticket type is sold out, or the event has already started |
 | `422 Unprocessable Content` | This key was already used with different details |
 
 **Why does a retry get `200` and not `201`?** `201` means that the request created something. A retry creates nothing. The claim in the body is the same in both cases, so the website can show the ticket either way. The links may differ, because they show what the buyer can do now.
@@ -111,6 +111,8 @@ Content-Type: application/json
 }
 ```
 
+A claim for an event that has started gets the same `409` shape, with the message `Event 2 has already started, so ticket sales are closed`.
+
 Both GET requests return `200`, or `404` when nothing is found. They keep working after an event is deleted, so its history stays readable. An existing event with no claims returns `200` with links and no `_embedded` field.
 
 ## The links in each response
@@ -122,10 +124,10 @@ The format is called HAL, so the content type is `application/hal+json`. If the 
 | Link | Where it goes | When it is there |
 | --- | --- | --- |
 | `self` | This claim, or this list | Always |
-| `claim-ticket` | `/api/events/{eventId}/claims` | Only if tickets are left |
-| `ticket-types` | `/api/events/{eventId}/ticket-types` | Only if tickets are left |
+| `claim-ticket` | `/api/events/{eventId}/claims` | Only if tickets can be claimed |
+| `ticket-types` | `/api/events/{eventId}/ticket-types` | Only if tickets can be claimed |
 
-Tickets are left when the event exists and at least one of its ticket types is not full.
+Tickets can be claimed when the event exists, it has not started, and at least one of its ticket types is not full.
 
 To use `claim-ticket`, send a POST request with a **new** idempotency key. The old key returns the old ticket.
 
@@ -150,7 +152,7 @@ This example shows only the `id` of the claim. The real response has all its fie
 
 **Why is there no link to the event?** Someone can delete the event, and then the link would not work. The claim already has a copy of the event details.
 
-**Does `claim-ticket` promise a ticket?** No. Another buyer can take the last one first, so the server checks again when the POST arrives.
+**Does `claim-ticket` promise a ticket?** No. Another buyer can take the last one first, or the event can start, so the server checks again when the POST arrives.
 
 ## What happens when the same request arrives twice
 
@@ -162,8 +164,10 @@ The website creates one key per purchase and sends the same key on every retry. 
 | Both requests arrive at the same moment | One gets `201`, the other gets `200` with the same claim | 1 |
 | The first request worked, then the tickets sold out | `200` with the first claim | 1 |
 | The first request worked, then the event was deleted | `200` with the first claim | 1 |
+| The first request worked, then the event started | `200` with the first claim | 1 |
 | The first request got `400` or `404` | Nothing was saved, so the server checks the request again | 0 or 1 |
 | The first request was refused because it was sold out | The server checks again: `409`, or `201` if places were added | 0 or 1 |
+| The first request was refused because the event had started | The server checks again: `409`, or `201` if the event was moved to a later time | 0 or 1 |
 | The same key arrives with different details | `422` | 1 |
 | A new key arrives with the same details | `201`, because this is a second purchase | 2 |
 
@@ -172,12 +176,17 @@ The website creates one key per purchase and sends the same key on every retry. 
 1. Check that the request is valid. If not, return `400`.
 2. Look for a claim with this key. If one exists, return it with `200`, or return `422` if the details differ.
 3. Find the event and the ticket type. If one is missing, return `404`.
-4. Count the claims for this ticket type. If the count has reached the capacity, return `409`.
-5. Save the claim and return `201`.
+4. Check the start time of the event. If the event has started, return `409`.
+5. Count the claims for this ticket type. If the count has reached the capacity, return `409`.
+6. Save the claim and return `201`.
 
-**Why is the key checked before the capacity?** A buyer who got the last ticket may retry. If the server checked capacity first, it would wrongly answer "sold out".
+**Why is the key checked before the start time and the capacity?** A buyer who got the last ticket may retry, and the retry may arrive after the event starts. If the server checked those first, it would wrongly answer "sold out" or "already started".
 
-**Why must steps 2 to 5 run for one request at a time?** Two requests could both count 4 of 5 tickets sold, and both save a claim. That would make 6 tickets. A lock makes the second request wait until the first has finished.
+**Why is the start time checked before the capacity?** Someone can add places to a sold-out ticket type, but that does not help once the event has started. "Already started" is the more useful answer.
+
+**When exactly do sales close?** At `startsAt`. That field has no time zone, so the server reads it as local time in Ghana, wherever the server runs.
+
+**Why must steps 2 to 6 run for one request at a time?** Two requests could both count 4 of 5 tickets sold, and both save a claim. That would make 6 tickets. A lock makes the second request wait until the first has finished.
 
 ## Why we chose an idempotency key
 

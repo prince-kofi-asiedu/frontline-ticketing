@@ -6,6 +6,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
@@ -16,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // The links in event responses. Event 2 has one ticket type (id 3) with 5 places.
 @SpringBootTest
+@Import(FixedClockConfig.class)
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class EventLinksApiTest {
@@ -53,6 +55,16 @@ class EventLinksApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._links.length()").value(3))
                 .andExpect(jsonPath("$._links.ticket-types.href").value(EVENTS + "/2/ticket-types"))
+                .andExpect(jsonPath("$._links.claim-ticket").doesNotExist());
+    }
+
+    @Test
+    void aStartedEventDoesNotOfferClaiming() throws Exception {
+        moveEvent2To("2026-11-30T09:00:00");
+
+        mockMvc.perform(get("/api/events/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.length()").value(3))
                 .andExpect(jsonPath("$._links.claim-ticket").doesNotExist());
     }
 
@@ -99,5 +111,11 @@ class EventLinksApiTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].name").value("Highlife Night"));
+    }
+
+    private void moveEvent2To(String startsAt) throws Exception {
+        mockMvc.perform(put("/api/events/2").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Tech in Kumasi\",\"venue\":\"Kumasi City Hall\",\"startsAt\":\"" + startsAt + "\"}"))
+                .andExpect(status().isOk());
     }
 }

@@ -1,6 +1,7 @@
 package com.frontline.tickets.service;
 
 import com.frontline.tickets.dto.*;
+import com.frontline.tickets.exception.EventStartedException;
 import com.frontline.tickets.exception.IdempotencyKeyReusedException;
 import com.frontline.tickets.exception.InvalidIdempotencyKeyException;
 import com.frontline.tickets.exception.NotFoundException;
@@ -9,7 +10,8 @@ import com.frontline.tickets.model.Claim;
 import com.frontline.tickets.repository.ClaimRepository;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,11 +20,14 @@ public class ClaimService {
     private final ClaimRepository claims;
     private final EventService events;
     private final TicketTypeService ticketTypes;
+    private final Clock clock;
 
-    public ClaimService(ClaimRepository claims, EventService events, TicketTypeService ticketTypes) {
+    public ClaimService(ClaimRepository claims, EventService events, TicketTypeService ticketTypes,
+                        Clock clock) {
         this.claims = claims;
         this.events = events;
         this.ticketTypes = ticketTypes;
+        this.clock = clock;
     }
 
     public synchronized ClaimResult claim(Long eventId, String key, ClaimRequest request) {
@@ -40,13 +45,17 @@ public class ClaimService {
         EventResponse event = events.get(eventId);
         TicketTypeResponse type = ticketTypes.get(eventId, request.ticketTypeId());
 
+        if (hasStarted(event)) {
+            throw new EventStartedException(eventId);
+        }
+
         // Is there a place left?
         if (!hasPlacesLeft(type)) {
             throw new SoldOutException(eventId, type.id());
         }
 
         Claim saved = claims.add(new Claim(null, key, event.id(), event.name(), event.venue(), event.startsAt(),
-                type.id(), type.name(), type.price(), request.buyerName(), request.buyerEmail(), Instant.now()));
+                type.id(), type.name(), type.price(), request.buyerName(), request.buyerEmail(), clock.instant()));
         return new ClaimResult(toResponse(saved), true);
     }
 
@@ -65,13 +74,23 @@ public class ClaimService {
         return found.stream().map(ClaimService::toResponse).toList();
     }
 
-    public boolean hasTicketsLeft(Long eventId) {
+    public boolean canClaimForEvent(Long eventId) {
         return events.exists(eventId)
+                && !hasStarted(events.get(eventId))
                 && ticketTypes.listForEvent(eventId).stream().anyMatch(this::hasPlacesLeft);
     }
 
-    public boolean hasPlacesLeft(TicketTypeResponse type) {
+    public boolean canClaim(TicketTypeResponse type) {
+        return !hasStarted(events.get(type.eventId())) && hasPlacesLeft(type);
+    }
+
+    private boolean hasPlacesLeft(TicketTypeResponse type) {
         return claims.countByTicketTypeId(type.id()) < type.capacity();
+    }
+
+    // Sales close at the exact start time
+    private boolean hasStarted(EventResponse event) {
+        return !LocalDateTime.now(clock).isBefore(event.startsAt());
     }
 
     private static boolean hasSameDetails(Claim claim, Long eventId, ClaimRequest request) {

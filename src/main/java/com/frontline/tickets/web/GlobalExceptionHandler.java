@@ -1,5 +1,6 @@
 package com.frontline.tickets.web;
 
+import com.frontline.tickets.exception.EventStartedException;
 import com.frontline.tickets.exception.IdempotencyKeyReusedException;
 import com.frontline.tickets.exception.InvalidIdempotencyKeyException;
 import com.frontline.tickets.exception.NotFoundException;
@@ -44,6 +45,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(SoldOutException.class)
     public ResponseEntity<ApiError> soldOut(SoldOutException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(EventStartedException.class)
+    public ResponseEntity<ApiError> eventStarted(EventStartedException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), Map.of());
     }
 
