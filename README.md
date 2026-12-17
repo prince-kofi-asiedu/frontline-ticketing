@@ -40,6 +40,22 @@ The API description is at `http://localhost:8080/swagger-ui.html`.
 The website depends on these endpoints, and the existing tests describe how they
 behave today. Both must still hold when you are done.
 
+## Links in event responses
+
+Event responses have a `_links` field that tells the client where it can go next.
+
+| Request | Links |
+| --- | --- |
+| `GET /api/events/{id}`, `POST /api/events`, `PUT /api/events/{id}` | `self`, `events` and `ticket-types`. Also `claim-ticket` if tickets are left |
+| `GET /api/events` with `Accept: application/hal+json` | `self` for the list, and `self` for each event |
+| `GET /api/events` without that header | None. It returns a plain array, as before |
+
+To use `claim-ticket`, send a POST request with an `Idempotency-Key` header. See
+`APIDesignNote.MD`.
+
+A single event has the content type `application/hal+json` unless the client asks for
+`application/json`.
+
 ## What to hand in
 
 See the lab brief. You will talk through your work in a live review.
