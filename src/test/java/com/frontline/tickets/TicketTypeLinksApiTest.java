@@ -21,7 +21,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// The links in ticket type responses. Event 2 has one ticket type (id 3) with 5 places.
+// The links in ticket type responses. Event 2 has one ticket type (id 3).
 @SpringBootTest
 @Import(FixedClockConfig.class)
 @AutoConfigureMockMvc

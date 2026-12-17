@@ -21,7 +21,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// The links and the errors in claim responses. Event 2 has one ticket type (id 3) with 5 places.
+// The links and the errors in claim responses. Event 2 has one ticket type (id 3).
 @SpringBootTest
 @Import(FixedClockConfig.class)
 @AutoConfigureMockMvc
@@ -118,7 +118,7 @@ class ClaimApiTest {
     void refusesAClaimWhenSoldOut() throws Exception {
         TestRequests.sellOutEvent2(mockMvc);
 
-        claim("key-6")
+        claim("key-after-sell-out")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("Ticket type 3 is sold out for event 2"));
@@ -301,7 +301,7 @@ class ClaimApiTest {
         TestRequests.sellOutEvent2(mockMvc);
         moveEvent2To(TestRequests.BEFORE_NOW);
 
-        claim("key-6")
+        claim("key-after-sell-out")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(STARTED));
     }
