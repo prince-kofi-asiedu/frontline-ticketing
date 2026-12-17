@@ -38,7 +38,7 @@ public class ClaimRepository {
                 .count();
     }
 
-    public Claim add(Claim claim) {
+    public Claim save(Claim claim) {
         Claim saved = new Claim(
                 sequence.incrementAndGet(),
                 claim.idempotencyKey(),

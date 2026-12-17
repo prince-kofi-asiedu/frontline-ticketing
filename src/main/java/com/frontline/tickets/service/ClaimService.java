@@ -63,7 +63,7 @@ public class ClaimService {
         TicketTypeResponse type = ticketTypeService.get(eventId, request.ticketTypeId());
         requireOnSale(event, type);
 
-        Claim saved = claims.add(new Claim(
+        Claim saved = claims.save(new Claim(
                 null, key,
                 event.id(), event.name(), event.venue(), event.startsAt(),
                 type.id(), type.name(), type.price(),
