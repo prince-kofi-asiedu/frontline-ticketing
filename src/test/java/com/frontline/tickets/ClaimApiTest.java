@@ -120,6 +120,7 @@ class ClaimApiTest {
 
         claim("key-6")
                 .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.timestamp").value("2026-12-01T12:00:00Z"))
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("Ticket type 3 is sold out for event 2"));
     }

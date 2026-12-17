@@ -5,6 +5,7 @@ import com.frontline.tickets.exception.IdempotencyKeyReusedException;
 import com.frontline.tickets.exception.InvalidIdempotencyKeyException;
 import com.frontline.tickets.exception.NotFoundException;
 import com.frontline.tickets.exception.SoldOutException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,6 +20,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
     private static final String INVALID_REQUEST = "Invalid request";
+
+    private final Clock clock;
+
+    public GlobalExceptionHandler(Clock clock) {
+        this.clock = clock;
+    }
 
     public record ApiError(
             Instant timestamp,
@@ -70,6 +77,6 @@ public class GlobalExceptionHandler {
     private ResponseEntity<ApiError> build(
             HttpStatus status, String message, Map<String, String> fields) {
         return ResponseEntity.status(status).body(new ApiError(
-                Instant.now(), status.value(), status.getReasonPhrase(), message, fields));
+                clock.instant(), status.value(), status.getReasonPhrase(), message, fields));
     }
 }
