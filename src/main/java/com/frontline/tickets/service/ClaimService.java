@@ -67,7 +67,7 @@ public class ClaimService {
                 && ticketTypes.listForEvent(eventId).stream().anyMatch(this::hasPlacesLeft);
     }
 
-    private boolean hasPlacesLeft(TicketTypeResponse type) {
+    public boolean hasPlacesLeft(TicketTypeResponse type) {
         return claims.countByTicketTypeId(type.id()) < type.capacity();
     }
 
