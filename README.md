@@ -36,6 +36,9 @@ The API description is at `http://localhost:8080/swagger-ui.html`.
 | POST | `/api/events/{eventId}/ticket-types` | Add a ticket type |
 | PUT | `/api/events/{eventId}/ticket-types/{id}` | Change a ticket type |
 | DELETE | `/api/events/{eventId}/ticket-types/{id}` | Remove a ticket type |
+| POST | `/api/events/{eventId}/claims` | Claim one ticket. Needs an `Idempotency-Key` header |
+| GET | `/api/events/{eventId}/claims` | List an event's claims |
+| GET | `/api/events/{eventId}/claims/{id}` | Fetch one claim |
 
 The website depends on these endpoints, and the existing tests describe how they
 behave today. Both must still hold when you are done.
