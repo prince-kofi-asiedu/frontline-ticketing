@@ -3,7 +3,6 @@ package com.frontline.tickets.repository;
 import com.frontline.tickets.model.TicketType;
 import org.springframework.stereotype.Repository;
 
-import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -16,12 +15,6 @@ public class TicketTypeRepository {
 
     private final Map<Long, TicketType> store = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
-
-    public TicketTypeRepository() {
-        save(new TicketType(null, 1L, "General admission", new BigDecimal("150.00"), 500));
-        save(new TicketType(null, 1L, "Early bird", new BigDecimal("100.00"), 50));
-        save(new TicketType(null, 2L, "Conference pass", new BigDecimal("300.00"), 5));
-    }
 
     public List<TicketType> findAll() {
         return store.values().stream().sorted(Comparator.comparing(TicketType::getId)).toList();
