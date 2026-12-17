@@ -46,11 +46,11 @@ Event and ticket type responses have a `_links` field that tells the client wher
 
 | Request | Links |
 | --- | --- |
-| `GET /api/events/{id}`, `POST /api/events`, `PUT /api/events/{id}` | `self`, `events` and `ticket-types`. Also `claim-ticket` if tickets are left |
+| `GET /api/events/{id}`, `POST /api/events`, `PUT /api/events/{id}` | `self`, `events` and `ticket-types`. Also `claim-ticket` if the event has not started and tickets are left |
 | `GET /api/events` with `Accept: application/hal+json` | `self` for the list, and `self` for each event |
 | `GET /api/events` without that header | None. It returns a plain array, as before |
-| `GET /api/events/{eventId}/ticket-types/{id}`, and `POST` or `PUT` for a ticket type | `self`, `event` and `ticket-types`. Also `claim-ticket` if this ticket type has places left |
-| `GET /api/events/{eventId}/ticket-types` with `Accept: application/hal+json` | `self` and `event` for the list. `self` for each ticket type, and `claim-ticket` if it has places left |
+| `GET /api/events/{eventId}/ticket-types/{id}`, and `POST` or `PUT` for a ticket type | `self`, `event` and `ticket-types`. Also `claim-ticket` if the event has not started and this ticket type has places left |
+| `GET /api/events/{eventId}/ticket-types` with `Accept: application/hal+json` | `self` and `event` for the list. `self` for each ticket type, and `claim-ticket` if the event has not started and it has places left |
 | `GET /api/events/{eventId}/ticket-types` without that header | None. It returns a plain array, as before |
 
 To use `claim-ticket`, send a POST request with an `Idempotency-Key` header. See
