@@ -6,6 +6,7 @@ import com.frontline.tickets.dto.ClaimRequest;
 import com.frontline.tickets.dto.ClaimResponse;
 import com.frontline.tickets.dto.ClaimResult;
 import com.frontline.tickets.service.ClaimService;
+import com.frontline.tickets.web.ApiHeaders;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -25,8 +26,6 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RestController
 @RequestMapping("/api/events/{eventId}/claims")
 public class ClaimController {
-
-    public static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 
     private final ClaimService claimService;
 
@@ -51,7 +50,7 @@ public class ClaimController {
     @PostMapping
     public ResponseEntity<EntityModel<ClaimResponse>> create(
             @PathVariable Long eventId,
-            @RequestHeader(IDEMPOTENCY_KEY_HEADER) String key,
+            @RequestHeader(ApiHeaders.IDEMPOTENCY_KEY) String key,
             @Valid @RequestBody ClaimRequest request) {
         ClaimResult result = claimService.claim(eventId, key, request);
         EntityModel<ClaimResponse> body = withSelfLink(result.claim()).add(nextSteps(eventId));

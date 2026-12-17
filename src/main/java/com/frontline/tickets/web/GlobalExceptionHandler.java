@@ -1,6 +1,5 @@
 package com.frontline.tickets.web;
 
-import com.frontline.tickets.controller.ClaimController;
 import com.frontline.tickets.exception.EventStartedException;
 import com.frontline.tickets.exception.IdempotencyKeyReusedException;
 import com.frontline.tickets.exception.InvalidIdempotencyKeyException;
@@ -50,7 +49,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidIdempotencyKeyException.class)
     public ResponseEntity<ApiError> blankKey(InvalidIdempotencyKeyException ex) {
         return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST,
-                Map.of(ClaimController.IDEMPOTENCY_KEY_HEADER, "must not be blank"));
+                Map.of(ApiHeaders.IDEMPOTENCY_KEY, "must not be blank"));
     }
 
     @ExceptionHandler(SoldOutException.class)
