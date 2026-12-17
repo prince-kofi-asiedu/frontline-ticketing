@@ -1,7 +1,5 @@
 # API design: claim a ticket
 
-Status: this is a design. It is not built yet.
-
 ## The problem
 
 A buyer clicks "Claim". The network is slow, so the browser sends the request again. Today that can produce two tickets for one purchase. We also need a clear answer when the tickets have run out.

@@ -13,7 +13,7 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-// The links in claim responses. Event 2 has one ticket type (id 3) with 5 places.
+// The links and the errors in claim responses. Event 2 has one ticket type (id 3) with 5 places.
 @SpringBootTest
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -100,6 +100,46 @@ class ClaimApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._embedded").doesNotExist())
                 .andExpect(jsonPath("$._links.claim-ticket.href").value(endsWith(CLAIMS)));
+    }
+
+    @Test
+    void refusesAClaimWhenSoldOut() throws Exception {
+        sellOutEvent2();
+
+        claim("key-6")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("Ticket type 3 is sold out for event 2"));
+    }
+
+    @Test
+    void refusesAKeyReusedWithDifferentDetails() throws Exception {
+        claim("key-1");
+
+        mockMvc.perform(post(CLAIMS)
+                        .header("Idempotency-Key", "key-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ticketTypeId\":3,\"buyerName\":\"Kofi Boateng\",\"buyerEmail\":\"ama@example.com\"}"))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.message").value("This Idempotency-Key was already used with different details"));
+        mockMvc.perform(get(CLAIMS))
+                .andExpect(jsonPath("$._embedded.claims.length()").value(1));
+    }
+
+    @Test
+    void rejectsABlankKey() throws Exception {
+        claim(" ")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.Idempotency-Key").value("must not be blank"));
+    }
+
+    @Test
+    void rejectsAMissingKey() throws Exception {
+        mockMvc.perform(post(CLAIMS)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ticketTypeId\":3,\"buyerName\":\"Ama Mensah\",\"buyerEmail\":\"ama@example.com\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.Idempotency-Key").value("is required"));
     }
 
     private void sellOutEvent2() throws Exception {
