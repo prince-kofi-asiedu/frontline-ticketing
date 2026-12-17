@@ -61,7 +61,7 @@ These are the answers to the POST request:
 | --- | --- |
 | `201 Created` | A new ticket was issued. The `Location` header holds the URI of the claim |
 | `200 OK` | This is a retry. Here is the ticket you already have. The `Location` header holds the URI of that claim |
-| `400 Bad Request` | The key is missing or blank, or a field in the body is wrong |
+| `400 Bad Request` | The key is missing or blank, the body cannot be read, a field in the body is wrong, or an ID in the URI is not a number |
 | `404 Not Found` | The event or the ticket type does not exist |
 | `409 Conflict` | This ticket type is sold out, or the event has already started |
 | `422 Unprocessable Content` | This key was already used with different details |

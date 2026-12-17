@@ -11,10 +11,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -45,6 +47,17 @@ public class GlobalExceptionHandler {
         ex.getBindingResult().getFieldErrors().forEach(fieldError ->
                 fields.put(fieldError.getField(), fieldError.getDefaultMessage()));
         return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST, fields);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> unreadableBody() {
+        return build(HttpStatus.BAD_REQUEST, "Request body is missing or cannot be read", Map.of());
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> wrongType(MethodArgumentTypeMismatchException ex) {
+        return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST,
+                Map.of(ex.getName(), "has an invalid value"));
     }
 
     @ExceptionHandler(MissingRequestHeaderException.class)
