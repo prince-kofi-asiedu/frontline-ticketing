@@ -184,6 +184,17 @@ class ClaimApiTest {
     }
 
     @Test
+    void aClaimForAStartedEventLinksOnlyToItself() throws Exception {
+        claim("key-1");
+        moveEvent2To("2026-11-30T09:00:00");
+
+        mockMvc.perform(get(CLAIMS + "/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.length()").value(1))
+                .andExpect(jsonPath("$._links.self.href").value(FIRST_CLAIM));
+    }
+
+    @Test
     void aSoldOutEventThatHasStartedIsRefusedAsStarted() throws Exception {
         sellOutEvent2();
         moveEvent2To("2026-11-30T09:00:00");

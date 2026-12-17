@@ -75,7 +75,7 @@ public class TicketTypeController {
     private EntityModel<TicketTypeResponse> withSelfAndClaimLinks(TicketTypeResponse type) {
         EntityModel<TicketTypeResponse> body = EntityModel.of(type);
         body.add(linkTo(TicketTypeController.class, type.eventId()).slash(type.id()).withSelfRel());
-        if (claimService.hasPlacesLeft(type)) {
+        if (claimService.canClaim(type)) {
             body.add(linkTo(ClaimController.class, type.eventId()).withRel("claim-ticket"));
         }
         return body;

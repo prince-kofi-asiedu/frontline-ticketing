@@ -79,7 +79,7 @@ public class EventController {
         body.add(linkTo(TicketTypeController.class, event.id()).withRel("ticket-types"));
 
         // Only offer claiming when there is a ticket to claim
-        if (claimService.hasTicketsLeft(event.id())) {
+        if (claimService.canClaimForEvent(event.id())) {
             body.add(linkTo(ClaimController.class, event.id()).withRel("claim-ticket"));
         }
         return body;

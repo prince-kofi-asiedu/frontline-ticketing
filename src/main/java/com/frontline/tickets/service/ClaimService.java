@@ -71,12 +71,17 @@ public class ClaimService {
         return found.stream().map(ClaimService::toResponse).toList();
     }
 
-    public boolean hasTicketsLeft(Long eventId) {
+    public boolean canClaimForEvent(Long eventId) {
         return events.exists(eventId)
+                && !hasStarted(events.get(eventId))
                 && ticketTypes.listForEvent(eventId).stream().anyMatch(this::hasPlacesLeft);
     }
 
-    public boolean hasPlacesLeft(TicketTypeResponse type) {
+    public boolean canClaim(TicketTypeResponse type) {
+        return !hasStarted(events.get(type.eventId())) && hasPlacesLeft(type);
+    }
+
+    private boolean hasPlacesLeft(TicketTypeResponse type) {
         return claims.countByTicketTypeId(type.id()) < type.capacity();
     }
 
