@@ -49,10 +49,7 @@ class EventLinksApiTest {
 
     @Test
     void aSoldOutEventDoesNotOfferClaiming() throws Exception {
-        for (int i = 1; i <= TestRequests.EVENT_2_PLACES; i++) {
-            mockMvc.perform(TestRequests.claimForEvent2("key-" + i))
-                    .andExpect(status().isCreated());
-        }
+        TestRequests.sellOutEvent2(mockMvc);
 
         mockMvc.perform(get("/api/events/2"))
                 .andExpect(status().isOk())
@@ -63,7 +60,7 @@ class EventLinksApiTest {
 
     @Test
     void aStartedEventDoesNotOfferClaiming() throws Exception {
-        moveEvent2To("2026-11-30T09:00:00");
+        moveEvent2To(TestRequests.BEFORE_NOW);
 
         mockMvc.perform(get("/api/events/2"))
                 .andExpect(status().isOk())

@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final String INVALID_REQUEST = "Invalid request";
+
     public record ApiError(
             Instant timestamp,
             int status,
@@ -36,18 +38,18 @@ public class GlobalExceptionHandler {
         Map<String, String> fields = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors().forEach(fieldError ->
                 fields.put(fieldError.getField(), fieldError.getDefaultMessage()));
-        return build(HttpStatus.BAD_REQUEST, "Invalid request", fields);
+        return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST, fields);
     }
 
     @ExceptionHandler(MissingRequestHeaderException.class)
     public ResponseEntity<ApiError> missingHeader(MissingRequestHeaderException ex) {
-        return build(HttpStatus.BAD_REQUEST, "Invalid request",
+        return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST,
                 Map.of(ex.getHeaderName(), "is required"));
     }
 
     @ExceptionHandler(InvalidIdempotencyKeyException.class)
     public ResponseEntity<ApiError> blankKey(InvalidIdempotencyKeyException ex) {
-        return build(HttpStatus.BAD_REQUEST, "Invalid request",
+        return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST,
                 Map.of(ClaimController.IDEMPOTENCY_KEY_HEADER, "must not be blank"));
     }
 

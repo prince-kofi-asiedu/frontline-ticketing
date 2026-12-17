@@ -21,15 +21,15 @@ import org.springframework.stereotype.Service;
 public class ClaimService {
 
     private final ClaimRepository claims;
-    private final EventService events;
-    private final TicketTypeService ticketTypes;
+    private final EventService eventService;
+    private final TicketTypeService ticketTypeService;
     private final Clock clock;
 
-    public ClaimService(ClaimRepository claims, EventService events,
-            TicketTypeService ticketTypes, Clock clock) {
+    public ClaimService(ClaimRepository claims, EventService eventService,
+            TicketTypeService ticketTypeService, Clock clock) {
         this.claims = claims;
-        this.events = events;
-        this.ticketTypes = ticketTypes;
+        this.eventService = eventService;
+        this.ticketTypeService = ticketTypeService;
         this.clock = clock;
     }
 
@@ -59,8 +59,8 @@ public class ClaimService {
     }
 
     private ClaimResult issueTicket(Long eventId, String key, ClaimRequest request) {
-        EventResponse event = events.get(eventId);
-        TicketTypeResponse type = ticketTypes.get(eventId, request.ticketTypeId());
+        EventResponse event = eventService.get(eventId);
+        TicketTypeResponse type = ticketTypeService.get(eventId, request.ticketTypeId());
         requireOnSale(event, type);
 
         Claim saved = claims.add(new Claim(
@@ -92,19 +92,19 @@ public class ClaimService {
     public List<ClaimResponse> listForEvent(Long eventId) {
         List<Claim> found = claims.findByEventId(eventId);
         if (found.isEmpty()) {
-            events.get(eventId); // 404 if the event does not exist
+            eventService.get(eventId); // 404 if the event does not exist
         }
         return found.stream().map(this::toResponse).toList();
     }
 
     public boolean canClaimForEvent(Long eventId) {
-        return events.exists(eventId)
-                && !hasStarted(events.get(eventId))
-                && ticketTypes.listForEvent(eventId).stream().anyMatch(this::hasPlacesLeft);
+        return eventService.exists(eventId)
+                && !hasStarted(eventService.get(eventId))
+                && ticketTypeService.listForEvent(eventId).stream().anyMatch(this::hasPlacesLeft);
     }
 
     public boolean canClaim(TicketTypeResponse type) {
-        return !hasStarted(events.get(type.eventId())) && hasPlacesLeft(type);
+        return !hasStarted(eventService.get(type.eventId())) && hasPlacesLeft(type);
     }
 
     private boolean hasPlacesLeft(TicketTypeResponse type) {

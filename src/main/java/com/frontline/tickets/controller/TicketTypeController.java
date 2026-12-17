@@ -50,7 +50,7 @@ public class TicketTypeController {
                 .toList();
         CollectionModel<EntityModel<TicketTypeResponse>> body = CollectionModel.of(types);
         body.add(linkTo(TicketTypeController.class, eventId).withSelfRel());
-        body.add(linkTo(EventController.class).slash(eventId).withRel("event"));
+        body.add(linkTo(EventController.class).slash(eventId).withRel(LinkRelations.EVENT));
         return body;
     }
 
@@ -87,7 +87,7 @@ public class TicketTypeController {
 
     private EntityModel<TicketTypeResponse> withAllLinks(TicketTypeResponse type) {
         EntityModel<TicketTypeResponse> body = withSelfAndClaimLinks(type);
-        body.add(linkTo(EventController.class).slash(type.eventId()).withRel("event"));
+        body.add(linkTo(EventController.class).slash(type.eventId()).withRel(LinkRelations.EVENT));
         body.add(linkTo(TicketTypeController.class, type.eventId())
                 .withRel(LinkRelations.TICKET_TYPES));
         return body;

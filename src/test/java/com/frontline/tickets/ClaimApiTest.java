@@ -58,7 +58,7 @@ class ClaimApiTest {
 
     @Test
     void aSoldOutEventOffersNoNextSteps() throws Exception {
-        sellOutEvent2();
+        TestRequests.sellOutEvent2(mockMvc);
 
         mockMvc.perform(get(CLAIMS + "/1"))
                 .andExpect(status().isOk())
@@ -83,7 +83,7 @@ class ClaimApiTest {
 
     @Test
     void claimingIsStillOfferedWhenAnotherTicketTypeHasPlaces() throws Exception {
-        sellOutEvent2();
+        TestRequests.sellOutEvent2(mockMvc);
         mockMvc.perform(post("/api/events/2/ticket-types").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"VIP\",\"price\":450.00,\"capacity\":1}"))
                 .andExpect(status().isCreated());
@@ -115,7 +115,7 @@ class ClaimApiTest {
 
     @Test
     void refusesAClaimWhenSoldOut() throws Exception {
-        sellOutEvent2();
+        TestRequests.sellOutEvent2(mockMvc);
 
         claim("key-6")
                 .andExpect(status().isConflict())
@@ -125,7 +125,7 @@ class ClaimApiTest {
 
     @Test
     void aRetryAfterSellingOutReturnsTheFirstClaim() throws Exception {
-        sellOutEvent2();
+        TestRequests.sellOutEvent2(mockMvc);
 
         claim("key-1")
                 .andExpect(status().isOk())
@@ -160,7 +160,7 @@ class ClaimApiTest {
         claim("key-1");
 
         mockMvc.perform(post(CLAIMS)
-                        .header("Idempotency-Key", "key-1")
+                        .header(TestRequests.IDEMPOTENCY_KEY_HEADER, "key-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(TestRequests.CLAIM_BODY.replace("Ama Mensah", "Kofi Boateng")))
                 .andExpect(status().is(422))
@@ -177,7 +177,7 @@ class ClaimApiTest {
         claim("key-1");
 
         mockMvc.perform(post("/api/events/" + eventId + "/claims")
-                        .header("Idempotency-Key", "key-1")
+                        .header(TestRequests.IDEMPOTENCY_KEY_HEADER, "key-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"ticketTypeId":%d,"buyerName":"Ama Mensah","buyerEmail":"%s"}
@@ -225,7 +225,7 @@ class ClaimApiTest {
     @Test
     void rejectsAClaimWithoutItsDetails() throws Exception {
         mockMvc.perform(post(CLAIMS)
-                        .header("Idempotency-Key", "key-1")
+                        .header(TestRequests.IDEMPOTENCY_KEY_HEADER, "key-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
@@ -239,7 +239,7 @@ class ClaimApiTest {
     void refusesAClaimForAnUnknownEventOrAnotherEventsTicketType(long eventId, String message)
             throws Exception {
         mockMvc.perform(post("/api/events/" + eventId + "/claims")
-                        .header("Idempotency-Key", "key-1")
+                        .header(TestRequests.IDEMPOTENCY_KEY_HEADER, "key-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(TestRequests.CLAIM_BODY))
                 .andExpect(status().isNotFound())
@@ -248,7 +248,7 @@ class ClaimApiTest {
 
     @Test
     void refusesAClaimAfterTheEventStarts() throws Exception {
-        moveEvent2To("2026-11-30T09:00:00");
+        moveEvent2To(TestRequests.BEFORE_NOW);
 
         claim("key-1")
                 .andExpect(status().isConflict())
@@ -277,7 +277,7 @@ class ClaimApiTest {
     @Test
     void aRetryAfterTheEventStartsReturnsTheFirstClaim() throws Exception {
         claim("key-1");
-        moveEvent2To("2026-11-30T09:00:00");
+        moveEvent2To(TestRequests.BEFORE_NOW);
 
         claim("key-1")
                 .andExpect(status().isOk())
@@ -287,7 +287,7 @@ class ClaimApiTest {
     @Test
     void aClaimForAStartedEventLinksOnlyToItself() throws Exception {
         claim("key-1");
-        moveEvent2To("2026-11-30T09:00:00");
+        moveEvent2To(TestRequests.BEFORE_NOW);
 
         mockMvc.perform(get(CLAIMS + "/1"))
                 .andExpect(status().isOk())
@@ -297,18 +297,12 @@ class ClaimApiTest {
 
     @Test
     void aSoldOutEventThatHasStartedIsRefusedAsStarted() throws Exception {
-        sellOutEvent2();
-        moveEvent2To("2026-11-30T09:00:00");
+        TestRequests.sellOutEvent2(mockMvc);
+        moveEvent2To(TestRequests.BEFORE_NOW);
 
         claim("key-6")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(STARTED));
-    }
-
-    private void sellOutEvent2() throws Exception {
-        for (int i = 1; i <= TestRequests.EVENT_2_PLACES; i++) {
-            claim("key-" + i).andExpect(status().isCreated());
-        }
     }
 
     private ResultActions claim(String key) throws Exception {

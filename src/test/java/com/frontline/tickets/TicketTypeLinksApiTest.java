@@ -57,7 +57,7 @@ class TicketTypeLinksApiTest {
     @Test
     void onlyTheFullTicketTypeStopsOfferingClaiming() throws Exception {
         addVip();
-        fillTicketType3();
+        TestRequests.sellOutEvent2(mockMvc);
 
         mockMvc.perform(get("/api/events/2/ticket-types/3"))
                 .andExpect(status().isOk())
@@ -76,7 +76,7 @@ class TicketTypeLinksApiTest {
 
     @Test
     void aTicketTypeForAStartedEventDoesNotOfferClaiming() throws Exception {
-        moveEvent2To("2026-11-30T09:00:00");
+        moveEvent2To(TestRequests.BEFORE_NOW);
 
         mockMvc.perform(get("/api/events/2/ticket-types/3"))
                 .andExpect(status().isOk())
@@ -127,13 +127,6 @@ class TicketTypeLinksApiTest {
         return mockMvc.perform(post("/api/events/2/ticket-types")
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated());
-    }
-
-    private void fillTicketType3() throws Exception {
-        for (int i = 1; i <= TestRequests.EVENT_2_PLACES; i++) {
-            mockMvc.perform(TestRequests.claimForEvent2("key-" + i))
-                    .andExpect(status().isCreated());
-        }
     }
 
     private void moveEvent2To(String startsAt) throws Exception {
