@@ -1,28 +1,53 @@
 # Frontline Tickets: Events API
 
-Starter repository for the **Spring Web Fundamentals** applied lab. Read the lab
-brief alongside this repository; it explains the business, what you must deliver,
-and how your work is assessed.
+The events API for Frontline Tickets. It lists events and the ticket types on sale, and lets buyers
+claim tickets.
 
 ## What this is
 
-The working, layered Spring Boot API (Spring Boot 4.1, JDK 21) that Frontline Tickets'
-website uses today to list events and the ticket types on sale: controller, service and
-repository layers, request and response DTOs with validation, and a global error handler.
-It stores data in memory.
+A layered Spring Boot API (Spring Boot 4.1, JDK 21) with controllers, services and repositories,
+request and response DTOs with validation, and a global error handler. It stores data in memory.
+
+- **Claims.** A buyer can claim a ticket. If the website retries the request, the buyer gets the
+  same ticket back, not a second one.
+- **Closing sales.** Sales of a ticket type stop when its tickets run out or the event starts. Start
+  times are local times in Ghana, wherever the server runs.
+- **Links.** Responses tell the client where it can go next. See
+  [Links in responses](#links-in-responses).
+
+[`APIDesignNote.MD`](APIDesignNote.MD) has the full contract for claims.
 
 ## Running it
 
-Needs JDK 21 and Maven.
+You need JDK 21 and Maven.
 
 ```bash
 mvn spring-boot:run      # starts the API on http://localhost:8080
-mvn test                 # runs the existing tests
+mvn test                 # runs the tests
+mvn verify               # runs the tests and checks their coverage
 ```
 
-The API description is at `http://localhost:8080/swagger-ui.html`.
+`mvn verify` fails if the tests cover less than 100% of the instructions or branches. The coverage
+report is at `target/site/jacoco/index.html`.
 
-## The endpoints today
+All three commands check the code against `checkstyle.xml` first. A violation stops the build.
+
+When the API is running, its description is at `http://localhost:8080/swagger-ui.html`.
+
+## Sample data
+
+The API starts with two events:
+
+| Event | Starts | Ticket types |
+| --- | --- | --- |
+| 1: Highlife Night, Accra Arena | 19 December 2026, 20:00 | 1: General admission, 150.00, 500 places<br>2: Early bird, 100.00, 50 places |
+| 2: Tech in Kumasi, Kumasi City Hall | 23 January 2027, 09:00 | 3: Conference pass, 300.00, 5 places |
+
+A new claim for an event that has started gets `409 Conflict`. If both events have started, add an
+event and a ticket type before you try a claim. `APIDesignNote.MD` has an
+[example claim request](APIDesignNote.MD#the-endpoints).
+
+## Endpoints
 
 | Method | Path | What it does |
 | --- | --- | --- |
@@ -40,12 +65,13 @@ The API description is at `http://localhost:8080/swagger-ui.html`.
 | GET | `/api/events/{eventId}/claims` | List an event's claims |
 | GET | `/api/events/{eventId}/claims/{id}` | Fetch one claim |
 
-The website depends on these endpoints, and the existing tests describe how they
-behave today. Both must still hold when you are done.
+The website depends on the event and ticket type endpoints. The tests describe how every endpoint
+behaves.
 
-## Links in event and ticket type responses
+## Links in responses
 
-Event and ticket type responses have a `_links` field that tells the client where it can go next.
+Event, ticket type and claim responses have a `_links` field that tells the client where it can go
+next.
 
 | Request | Links |
 | --- | --- |
@@ -55,13 +81,70 @@ Event and ticket type responses have a `_links` field that tells the client wher
 | `GET /api/events/{eventId}/ticket-types/{id}`, and `POST` or `PUT` for a ticket type | `self`, `event` and `ticket-types`. Also `claim-ticket` if the event has not started and this ticket type has places left |
 | `GET /api/events/{eventId}/ticket-types` with `Accept: application/hal+json` | `self` and `event` for the list. `self` for each ticket type, and `claim-ticket` if the event has not started and it has places left |
 | `GET /api/events/{eventId}/ticket-types` without that header | None. It returns a plain array, as before |
+| `GET /api/events/{eventId}/claims/{id}`, `POST /api/events/{eventId}/claims` | `self`. Also `claim-ticket` and `ticket-types` if the event has not started and tickets are left |
+| `GET /api/events/{eventId}/claims` | `self` for the list, and `self` for each claim. Also `claim-ticket` and `ticket-types` for the list if the event has not started and tickets are left |
 
 To use `claim-ticket`, send a POST request with an `Idempotency-Key` header. See
 `APIDesignNote.MD`.
 
-A single event or ticket type has the content type `application/hal+json` unless the client asks for
-`application/json`.
+A single event or ticket type, and every claim response, has the content type `application/hal+json`
+unless the client asks for `application/json`.
 
-## What to hand in
+## Design rationale
 
-See the lab brief. You will talk through your work in a live review.
+This section gives the reasons for the main choices in the claim feature. `APIDesignNote.MD` has
+the full contract.
+
+### Why an idempotency key makes retries safe
+
+The server cannot tell a retry from a second purchase by looking at the buyer's details. A buyer who
+retries and a buyer who wants another ticket for a friend can send the same name, email address and
+ticket type. If we refused repeated details, we would block the friend's ticket. Only the website
+knows which case it is, so it sends an `Idempotency-Key` header: one key per purchase, and the same
+key on every retry.
+
+- **The key is required.** If it were optional, a website that forgot it would still create
+  duplicate tickets.
+- **The key is saved with the claim.** Claims are never deleted, so the server still recognises a
+  late retry.
+- **The key is checked first.** A buyer who got the last ticket and retries gets that ticket back,
+  not "sold out".
+- **One lock covers the key lookup, the capacity count and the save.** Two copies of a request that
+  arrive together issue one ticket, and two buyers cannot both take the last place.
+  `ClaimServiceConcurrencyTest` checks both cases.
+
+### Why these status codes
+
+Each code tells the website what to do next.
+
+| Code | When | Why this code |
+| --- | --- | --- |
+| `201 Created` | A new ticket was issued | The request created a claim, and `Location` says where it is |
+| `200 OK` | A retry | Nothing new was created. The body holds the first claim, so the website can show the ticket |
+| `400 Bad Request` | The key is missing or blank, or a field is wrong | The website must correct the request before it sends it again |
+| `404 Not Found` | The event or ticket type does not exist | The existing endpoints already answer this way |
+| `409 Conflict` | Sold out, or the event has started | The request is valid, but the current state of the event does not allow it |
+| `422 Unprocessable Content` | The key was already used with different details | The website has a bug. If we returned the first claim, the buyer would see the wrong ticket |
+
+A reused key does not get `409`, because the website must not tell that buyer "sold out".
+
+### How the design takes on ticket tiers
+
+The business plans to sell tiers such as standard and VIP, each with its own price and capacity. A
+`TicketType` already has a name, a price and a capacity, so a tier is another ticket type. To add
+one, send a request to the existing endpoint:
+
+```http
+POST /api/events/2/ticket-types
+Content-Type: application/json
+
+{"name": "VIP", "price": 450.00, "capacity": 20}
+```
+
+The claim feature needs no code change, for three reasons:
+
+- **A claim names its ticket type by `ticketTypeId`.** No code checks for a particular tier name.
+- **Capacity is counted for each ticket type.** VIP can sell out while standard tickets stay on sale.
+- **A claim copies the ticket type's name and price when it is issued.** If someone later renames,
+  reprices or removes a tier, earlier claims still show what the buyer was sold.
+
