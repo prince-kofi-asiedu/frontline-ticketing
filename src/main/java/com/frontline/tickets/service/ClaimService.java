@@ -2,6 +2,7 @@ package com.frontline.tickets.service;
 
 import com.frontline.tickets.dto.*;
 import com.frontline.tickets.exception.IdempotencyKeyReusedException;
+import com.frontline.tickets.exception.NotFoundException;
 import com.frontline.tickets.exception.SoldOutException;
 import com.frontline.tickets.model.Claim;
 import com.frontline.tickets.repository.ClaimRepository;
@@ -9,6 +10,7 @@ import jakarta.validation.Valid;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -44,6 +46,22 @@ public class ClaimService {
                 type.id(), type.name(), type.price(), request.buyerName(), request.buyerEmail(), Instant.now()));
         return new ClaimResult(toResponse(saved), true);
     }
+
+    public ClaimResponse get(Long eventId, Long id) {
+        return claims.findById(id)
+                .filter(claim -> claim.eventId().equals(eventId))
+                .map(ClaimService::toResponse)
+                .orElseThrow(() -> new NotFoundException("Claim " + id + " not found for event " + eventId));
+    }
+
+    public List<ClaimResponse> listForEvent(Long eventId) {
+        List<Claim> found = claims.findByEventId(eventId);
+        if (found.isEmpty()) {
+            events.get(eventId); // 404 if the event does not exist
+        }
+        return found.stream().map(ClaimService::toResponse).toList();
+    }
+
 
     private static boolean hasSameDetails(Claim claim, Long eventId, ClaimRequest request) {
         return claim.eventId().equals(eventId)
