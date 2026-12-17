@@ -20,6 +20,8 @@ public class EventService {
 
     public EventResponse get(Long id) { return toResponse(find(id)); }
 
+    public boolean exists(Long id) { return events.existsById(id); }
+
     public EventResponse create(EventRequest r) {
         return toResponse(events.save(new Event(null, r.name(), r.venue(), r.startsAt())));
     }
