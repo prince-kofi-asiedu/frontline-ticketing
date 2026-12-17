@@ -1,5 +1,14 @@
 package com.frontline.tickets;
 
+import static org.hamcrest.Matchers.endsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -7,10 +16,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
-
-import static org.hamcrest.Matchers.endsWith;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 // The current contract for ticket types. These tests must stay green.
 @SpringBootTest
@@ -33,7 +38,8 @@ class TicketTypeApiTest {
 
     @Test
     void createsATicketType() throws Exception {
-        mockMvc.perform(post("/api/events/1/ticket-types").contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(post("/api/events/1/ticket-types")
+                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/api/events/1/ticket-types/4")))
                 .andExpect(jsonPath("$.capacity").value(40));
@@ -41,7 +47,8 @@ class TicketTypeApiTest {
 
     @Test
     void updatesATicketType() throws Exception {
-        mockMvc.perform(put("/api/events/1/ticket-types/2").contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(put("/api/events/1/ticket-types/2")
+                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("VIP"));
         mockMvc.perform(get("/api/events/1/ticket-types/2"))
@@ -58,7 +65,8 @@ class TicketTypeApiTest {
 
     @Test
     void refusesATicketTypeForAnUnknownEvent() throws Exception {
-        mockMvc.perform(post("/api/events/99/ticket-types").contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(post("/api/events/99/ticket-types")
+                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isNotFound());
     }
 

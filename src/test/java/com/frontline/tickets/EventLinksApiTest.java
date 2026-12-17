@@ -1,5 +1,13 @@
 package com.frontline.tickets;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -12,9 +20,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-
 // The links in event responses. Event 2 has one ticket type (id 3) with 5 places.
 @SpringBootTest
 @Import(FixedClockConfig.class)
@@ -24,7 +29,8 @@ class EventLinksApiTest {
 
     private static final String EVENTS = "http://localhost/api/events";
     private static final String BODY =
-            "{\"name\":\"Afrobeats Live\",\"venue\":\"Cape Coast Castle grounds\",\"startsAt\":\"2027-03-06T18:00:00\"}";
+            "{\"name\":\"Afrobeats Live\",\"venue\":\"Cape Coast Castle grounds\","
+                    + "\"startsAt\":\"2027-03-06T18:00:00\"}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -43,11 +49,8 @@ class EventLinksApiTest {
 
     @Test
     void aSoldOutEventDoesNotOfferClaiming() throws Exception {
-        for (int i = 1; i <= 5; i++) {
-            mockMvc.perform(post("/api/events/2/claims")
-                            .header("Idempotency-Key", "key-" + i)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"ticketTypeId\":3,\"buyerName\":\"Ama Mensah\",\"buyerEmail\":\"ama@example.com\"}"))
+        for (int i = 1; i <= TestRequests.EVENT_2_PLACES; i++) {
+            mockMvc.perform(TestRequests.claimForEvent2("key-" + i))
                     .andExpect(status().isCreated());
         }
 
@@ -76,7 +79,8 @@ class EventLinksApiTest {
                 .andExpect(jsonPath("$._links.length()").value(3))
                 .andExpect(jsonPath("$._links.self.href").value(EVENTS + "/3"))
                 .andExpect(jsonPath("$._links.events.href").value(EVENTS))
-                .andExpect(jsonPath("$._links.ticket-types.href").value(EVENTS + "/3/ticket-types"));
+                .andExpect(jsonPath("$._links.ticket-types.href")
+                        .value(EVENTS + "/3/ticket-types"));
     }
 
     @Test
@@ -114,8 +118,6 @@ class EventLinksApiTest {
     }
 
     private void moveEvent2To(String startsAt) throws Exception {
-        mockMvc.perform(put("/api/events/2").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Tech in Kumasi\",\"venue\":\"Kumasi City Hall\",\"startsAt\":\"" + startsAt + "\"}"))
-                .andExpect(status().isOk());
+        mockMvc.perform(TestRequests.moveEvent2To(startsAt)).andExpect(status().isOk());
     }
 }

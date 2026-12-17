@@ -1,5 +1,14 @@
 package com.frontline.tickets;
 
+import static org.hamcrest.Matchers.endsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -11,10 +20,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import static org.hamcrest.Matchers.endsWith;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 // The links and the errors in claim responses. Event 2 has one ticket type (id 3) with 5 places.
 @SpringBootTest
@@ -39,7 +44,8 @@ class ClaimApiTest {
                 .andExpect(jsonPath("$._links.length()").value(3))
                 .andExpect(jsonPath("$._links.self.href").value(FIRST_CLAIM))
                 .andExpect(jsonPath("$._links.claim-ticket.href").value(endsWith(CLAIMS)))
-                .andExpect(jsonPath("$._links.ticket-types.href").value(endsWith("/api/events/2/ticket-types")));
+                .andExpect(jsonPath("$._links.ticket-types.href")
+                        .value(endsWith("/api/events/2/ticket-types")));
     }
 
     @Test
@@ -156,9 +162,10 @@ class ClaimApiTest {
         mockMvc.perform(post(CLAIMS)
                         .header("Idempotency-Key", "key-1")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"ticketTypeId\":3,\"buyerName\":\"Kofi Boateng\",\"buyerEmail\":\"ama@example.com\"}"))
+                        .content(TestRequests.CLAIM_BODY.replace("Ama Mensah", "Kofi Boateng")))
                 .andExpect(status().is(422))
-                .andExpect(jsonPath("$.message").value("This Idempotency-Key was already used with different details"));
+                .andExpect(jsonPath("$.message")
+                        .value("This Idempotency-Key was already used with different details"));
         mockMvc.perform(get(CLAIMS))
                 .andExpect(jsonPath("$._embedded.claims.length()").value(1));
     }
@@ -210,7 +217,7 @@ class ClaimApiTest {
     void rejectsAMissingKey() throws Exception {
         mockMvc.perform(post(CLAIMS)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"ticketTypeId\":3,\"buyerName\":\"Ama Mensah\",\"buyerEmail\":\"ama@example.com\"}"))
+                        .content(TestRequests.CLAIM_BODY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.Idempotency-Key").value("is required"));
     }
@@ -275,21 +282,16 @@ class ClaimApiTest {
     }
 
     private void sellOutEvent2() throws Exception {
-        for (int i = 1; i <= 5; i++) {
+        for (int i = 1; i <= TestRequests.EVENT_2_PLACES; i++) {
             claim("key-" + i).andExpect(status().isCreated());
         }
     }
 
     private ResultActions claim(String key) throws Exception {
-        return mockMvc.perform(post(CLAIMS)
-                .header("Idempotency-Key", key)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"ticketTypeId\":3,\"buyerName\":\"Ama Mensah\",\"buyerEmail\":\"ama@example.com\"}"));
+        return mockMvc.perform(TestRequests.claimForEvent2(key));
     }
 
     private void moveEvent2To(String startsAt) throws Exception {
-        mockMvc.perform(put("/api/events/2").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Tech in Kumasi\",\"venue\":\"Kumasi City Hall\",\"startsAt\":\"" + startsAt + "\"}"))
-                .andExpect(status().isOk());
+        mockMvc.perform(TestRequests.moveEvent2To(startsAt)).andExpect(status().isOk());
     }
 }
