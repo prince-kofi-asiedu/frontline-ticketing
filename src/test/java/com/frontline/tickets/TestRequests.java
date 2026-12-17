@@ -1,9 +1,11 @@
 package com.frontline.tickets;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -18,12 +20,11 @@ final class TestRequests {
             {"ticketTypeId":3,"buyerName":"Ama Mensah","buyerEmail":"ama@example.com"}
             """;
 
-    private static final int EVENT_2_PLACES = 5;
-
     private TestRequests() {}
 
     static void sellOutEvent2(MockMvc mockMvc) throws Exception {
-        for (int i = 1; i <= EVENT_2_PLACES; i++) {
+        int places = placesForEvent2(mockMvc);
+        for (int i = 1; i <= places; i++) {
             mockMvc.perform(claimForEvent2("key-" + i)).andExpect(status().isCreated());
         }
     }
@@ -41,5 +42,12 @@ final class TestRequests {
                 .content("""
                         {"name":"Tech in Kumasi","venue":"Kumasi City Hall","startsAt":"%s"}
                         """.formatted(startsAt));
+    }
+
+    private static int placesForEvent2(MockMvc mockMvc) throws Exception {
+        String ticketType = mockMvc.perform(get("/api/events/2/ticket-types/3"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(ticketType, "$.capacity");
     }
 }

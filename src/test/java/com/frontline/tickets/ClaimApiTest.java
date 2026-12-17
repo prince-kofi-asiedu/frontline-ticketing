@@ -21,7 +21,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// The links and the errors in claim responses. Event 2 has one ticket type (id 3) with 5 places.
+// The links and the errors in claim responses. Event 2 has one ticket type (id 3).
 @SpringBootTest
 @Import(FixedClockConfig.class)
 @AutoConfigureMockMvc
@@ -53,6 +53,7 @@ class ClaimApiTest {
         claim("key-1");
         claim("key-1")
                 .andExpect(status().isOk())
+                .andExpect(header().string("Location", FIRST_CLAIM))
                 .andExpect(jsonPath("$._links.self.href").value(FIRST_CLAIM));
     }
 
@@ -106,6 +107,26 @@ class ClaimApiTest {
     }
 
     @Test
+    void claimResponsesNeverShowTheEmailOrTheKey() throws Exception {
+        claim("key-1")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.buyerEmail").doesNotExist())
+                .andExpect(jsonPath("$.idempotencyKey").doesNotExist());
+        claim("key-1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.buyerEmail").doesNotExist())
+                .andExpect(jsonPath("$.idempotencyKey").doesNotExist());
+        mockMvc.perform(get(CLAIMS + "/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.buyerEmail").doesNotExist())
+                .andExpect(jsonPath("$.idempotencyKey").doesNotExist());
+        mockMvc.perform(get(CLAIMS))
+                .andExpect(jsonPath("$._embedded.claims[0].id").value(1))
+                .andExpect(jsonPath("$._embedded.claims[0].buyerEmail").doesNotExist())
+                .andExpect(jsonPath("$._embedded.claims[0].idempotencyKey").doesNotExist());
+    }
+
+    @Test
     void anEventWithNoClaimsStillOffersClaiming() throws Exception {
         mockMvc.perform(get(CLAIMS))
                 .andExpect(status().isOk())
@@ -117,8 +138,9 @@ class ClaimApiTest {
     void refusesAClaimWhenSoldOut() throws Exception {
         TestRequests.sellOutEvent2(mockMvc);
 
-        claim("key-6")
+        claim("key-after-sell-out")
                 .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.timestamp").value("2026-12-01T12:00:00Z"))
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("Ticket type 3 is sold out for event 2"));
     }
@@ -300,7 +322,7 @@ class ClaimApiTest {
         TestRequests.sellOutEvent2(mockMvc);
         moveEvent2To(TestRequests.BEFORE_NOW);
 
-        claim("key-6")
+        claim("key-after-sell-out")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(STARTED));
     }

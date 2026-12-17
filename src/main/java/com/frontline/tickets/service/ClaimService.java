@@ -63,7 +63,7 @@ public class ClaimService {
         TicketTypeResponse type = ticketTypeService.get(eventId, request.ticketTypeId());
         requireOnSale(event, type);
 
-        Claim saved = claims.add(new Claim(
+        Claim saved = claims.save(new Claim(
                 null, key,
                 event.id(), event.name(), event.venue(), event.startsAt(),
                 type.id(), type.name(), type.price(),
@@ -119,7 +119,6 @@ public class ClaimService {
     private ClaimResponse toResponse(Claim claim) {
         return new ClaimResponse(
                 claim.id(),
-                claim.idempotencyKey(),
                 claim.eventId(),
                 claim.eventName(),
                 claim.venue(),
@@ -128,7 +127,6 @@ public class ClaimService {
                 claim.ticketTypeName(),
                 claim.price(),
                 claim.buyerName(),
-                claim.buyerEmail(),
                 claim.claimedAt());
     }
 }
