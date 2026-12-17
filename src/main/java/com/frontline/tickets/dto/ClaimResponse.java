@@ -8,7 +8,6 @@ import org.springframework.hateoas.server.core.Relation;
 @Relation(collectionRelation = "claims")
 public record ClaimResponse(
         Long id,
-        String idempotencyKey,
         Long eventId,
         String eventName,
         String venue,
@@ -17,5 +16,4 @@ public record ClaimResponse(
         String ticketTypeName,
         BigDecimal price,
         String buyerName,
-        String buyerEmail,
         Instant claimedAt) {}

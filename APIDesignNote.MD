@@ -25,6 +25,8 @@ We add one new resource, the **claim**.
 | `ticketTypeName`, `price` | Copied from the ticket type |
 | `claimedAt` | The server's clock |
 
+**Why do responses leave out `idempotencyKey` and `buyerEmail`?** The API has no login, so anyone can read a claim. The website already has both values, because it sent them. The server stores them and uses them to recognise a retry.
+
 **Why copy the event and ticket type details?** The existing API lets someone change a price or delete an event. The claim must still show what the buyer was sold at the time.
 
 **Why is there no update or delete?** The founder wants the history kept. A claim never changes after it is created.
@@ -41,7 +43,7 @@ We add one new resource, the **claim**.
 
 We use POST because the request creates something new. The existing endpoints follow the same pattern, and this feature does not change any of them.
 
-The API has no login today. The list shows buyer names and email addresses, so it needs access control before real use.
+The API has no login today. Claim responses show buyer names, so they need access control before real use.
 
 Example request:
 
@@ -77,7 +79,6 @@ Content-Type: application/hal+json
 
 {
   "id": 1,
-  "idempotencyKey": "YOUR_KEY_GOES_HERE",
   "eventId": 2,
   "eventName": "Tech in Kumasi",
   "venue": "Kumasi City Hall",
@@ -86,7 +87,6 @@ Content-Type: application/hal+json
   "ticketTypeName": "Conference pass",
   "price": 300.00,
   "buyerName": "Ama Mensah",
-  "buyerEmail": "ama@example.com",
   "claimedAt": "2026-12-17T10:27:18Z",
   "_links": {
     "self": { "href": "http://localhost:8080/api/events/2/claims/1" },
@@ -148,7 +148,7 @@ The list is an object, because a plain array has no place for links. Each claim 
 }
 ```
 
-This example shows only the `id` of the claim. The real response has all its fields.
+This example shows only the `id` of the claim. In the real response, each claim has the same fields as the `201` example above.
 
 **Why is there no link to the event?** Someone can delete the event, and then the link would not work. The claim already has a copy of the event details.
 
