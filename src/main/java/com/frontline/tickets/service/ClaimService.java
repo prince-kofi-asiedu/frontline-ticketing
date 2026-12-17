@@ -1,6 +1,10 @@
 package com.frontline.tickets.service;
 
-import com.frontline.tickets.dto.*;
+import com.frontline.tickets.dto.ClaimRequest;
+import com.frontline.tickets.dto.ClaimResponse;
+import com.frontline.tickets.dto.ClaimResult;
+import com.frontline.tickets.dto.EventResponse;
+import com.frontline.tickets.dto.TicketTypeResponse;
 import com.frontline.tickets.exception.EventStartedException;
 import com.frontline.tickets.exception.IdempotencyKeyReusedException;
 import com.frontline.tickets.exception.InvalidIdempotencyKeyException;
@@ -8,62 +12,81 @@ import com.frontline.tickets.exception.NotFoundException;
 import com.frontline.tickets.exception.SoldOutException;
 import com.frontline.tickets.model.Claim;
 import com.frontline.tickets.repository.ClaimRepository;
-import org.springframework.stereotype.Service;
-
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
+import org.springframework.stereotype.Service;
 
 @Service
 public class ClaimService {
+
     private final ClaimRepository claims;
     private final EventService events;
     private final TicketTypeService ticketTypes;
     private final Clock clock;
 
-    public ClaimService(ClaimRepository claims, EventService events, TicketTypeService ticketTypes,
-                        Clock clock) {
+    public ClaimService(ClaimRepository claims, EventService events,
+            TicketTypeService ticketTypes, Clock clock) {
         this.claims = claims;
         this.events = events;
         this.ticketTypes = ticketTypes;
         this.clock = clock;
     }
 
+    // One lock covers the key lookup, the count and the save, because they must happen as one step.
+    // Thread-safe collections protect each of them only on its own.
     public synchronized ClaimResult claim(Long eventId, String key, ClaimRequest request) {
         if (key.isBlank()) {
             throw new InvalidIdempotencyKeyException();
         }
-        Optional<Claim> existing = claims.findByIdempotencyKey(key);
-        if (existing.isPresent()) {
-            Claim claim = existing.get();
-            if (!hasSameDetails(claim, eventId, request)) {
-                throw new IdempotencyKeyReusedException();
-            }
-            return new ClaimResult(toResponse(claim), false);
+        return claims.findByIdempotencyKey(key)
+                .map(claim -> replay(claim, eventId, request))
+                .orElseGet(() -> issueTicket(eventId, key, request));
+    }
+
+    private ClaimResult replay(Claim claim, Long eventId, ClaimRequest request) {
+        if (!hasSameDetails(claim, eventId, request)) {
+            throw new IdempotencyKeyReusedException();
         }
+        return new ClaimResult(toResponse(claim), false);
+    }
+
+    private boolean hasSameDetails(Claim claim, Long eventId, ClaimRequest request) {
+        return claim.eventId().equals(eventId)
+                && claim.ticketTypeId().equals(request.ticketTypeId())
+                && claim.buyerName().equals(request.buyerName())
+                && claim.buyerEmail().equals(request.buyerEmail());
+    }
+
+    private ClaimResult issueTicket(Long eventId, String key, ClaimRequest request) {
         EventResponse event = events.get(eventId);
         TicketTypeResponse type = ticketTypes.get(eventId, request.ticketTypeId());
+        requireOnSale(event, type);
 
-        if (hasStarted(event)) {
-            throw new EventStartedException(eventId);
-        }
-
-        // Is there a place left?
-        if (!hasPlacesLeft(type)) {
-            throw new SoldOutException(eventId, type.id());
-        }
-
-        Claim saved = claims.add(new Claim(null, key, event.id(), event.name(), event.venue(), event.startsAt(),
-                type.id(), type.name(), type.price(), request.buyerName(), request.buyerEmail(), clock.instant()));
+        Claim saved = claims.add(new Claim(
+                null, key,
+                event.id(), event.name(), event.venue(), event.startsAt(),
+                type.id(), type.name(), type.price(),
+                request.buyerName(), request.buyerEmail(),
+                clock.instant()));
         return new ClaimResult(toResponse(saved), true);
+    }
+
+    private void requireOnSale(EventResponse event, TicketTypeResponse type) {
+        if (hasStarted(event)) {
+            throw new EventStartedException(event.id());
+        }
+        if (!hasPlacesLeft(type)) {
+            throw new SoldOutException(event.id(), type.id());
+        }
     }
 
     public ClaimResponse get(Long eventId, Long id) {
         return claims.findById(id)
                 .filter(claim -> claim.eventId().equals(eventId))
-                .map(ClaimService::toResponse)
-                .orElseThrow(() -> new NotFoundException("Claim " + id + " not found for event " + eventId));
+                .map(this::toResponse)
+                .orElseThrow(() -> new NotFoundException(
+                        "Claim " + id + " not found for event " + eventId));
     }
 
     public List<ClaimResponse> listForEvent(Long eventId) {
@@ -71,7 +94,7 @@ public class ClaimService {
         if (found.isEmpty()) {
             events.get(eventId); // 404 if the event does not exist
         }
-        return found.stream().map(ClaimService::toResponse).toList();
+        return found.stream().map(this::toResponse).toList();
     }
 
     public boolean canClaimForEvent(Long eventId) {
@@ -93,15 +116,19 @@ public class ClaimService {
         return !LocalDateTime.now(clock).isBefore(event.startsAt());
     }
 
-    private static boolean hasSameDetails(Claim claim, Long eventId, ClaimRequest request) {
-        return claim.eventId().equals(eventId)
-                && claim.ticketTypeId().equals(request.ticketTypeId())
-                && claim.buyerName().equals(request.buyerName())
-                && claim.buyerEmail().equals(request.buyerEmail());
-    }
-
-    static ClaimResponse toResponse(Claim claim) {
-        return new ClaimResponse(claim.id(), claim.idempotencyKey(), claim.eventId(), claim.eventName(), claim.venue(), claim.startsAt(),
-                claim.ticketTypeId(), claim.ticketTypeName(), claim.price(), claim.buyerName(), claim.buyerEmail(), claim.claimedAt());
+    private ClaimResponse toResponse(Claim claim) {
+        return new ClaimResponse(
+                claim.id(),
+                claim.idempotencyKey(),
+                claim.eventId(),
+                claim.eventName(),
+                claim.venue(),
+                claim.startsAt(),
+                claim.ticketTypeId(),
+                claim.ticketTypeName(),
+                claim.price(),
+                claim.buyerName(),
+                claim.buyerEmail(),
+                claim.claimedAt());
     }
 }

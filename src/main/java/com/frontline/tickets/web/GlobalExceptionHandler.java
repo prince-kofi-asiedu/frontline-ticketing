@@ -1,10 +1,14 @@
 package com.frontline.tickets.web;
 
+import com.frontline.tickets.controller.ClaimController;
 import com.frontline.tickets.exception.EventStartedException;
 import com.frontline.tickets.exception.IdempotencyKeyReusedException;
 import com.frontline.tickets.exception.InvalidIdempotencyKeyException;
 import com.frontline.tickets.exception.NotFoundException;
 import com.frontline.tickets.exception.SoldOutException;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -12,14 +16,15 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    public record ApiError(Instant timestamp, int status, String error, String message, Map<String, String> fields) {}
+    public record ApiError(
+            Instant timestamp,
+            int status,
+            String error,
+            String message,
+            Map<String, String> fields) {}
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ApiError> notFound(NotFoundException ex) {
@@ -29,18 +34,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> invalid(MethodArgumentNotValidException ex) {
         Map<String, String> fields = new LinkedHashMap<>();
-        ex.getBindingResult().getFieldErrors().forEach(f -> fields.put(f.getField(), f.getDefaultMessage()));
+        ex.getBindingResult().getFieldErrors().forEach(fieldError ->
+                fields.put(fieldError.getField(), fieldError.getDefaultMessage()));
         return build(HttpStatus.BAD_REQUEST, "Invalid request", fields);
     }
 
     @ExceptionHandler(MissingRequestHeaderException.class)
     public ResponseEntity<ApiError> missingHeader(MissingRequestHeaderException ex) {
-        return build(HttpStatus.BAD_REQUEST, "Invalid request", Map.of(ex.getHeaderName(), "is required"));
+        return build(HttpStatus.BAD_REQUEST, "Invalid request",
+                Map.of(ex.getHeaderName(), "is required"));
     }
 
     @ExceptionHandler(InvalidIdempotencyKeyException.class)
     public ResponseEntity<ApiError> blankKey(InvalidIdempotencyKeyException ex) {
-        return build(HttpStatus.BAD_REQUEST, "Invalid request", Map.of("Idempotency-Key", "must not be blank"));
+        return build(HttpStatus.BAD_REQUEST, "Invalid request",
+                Map.of(ClaimController.IDEMPOTENCY_KEY_HEADER, "must not be blank"));
     }
 
     @ExceptionHandler(SoldOutException.class)
@@ -58,8 +66,9 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), Map.of());
     }
 
-    private ResponseEntity<ApiError> build(HttpStatus status, String message, Map<String, String> fields) {
-        return ResponseEntity.status(status)
-                .body(new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), message, fields));
+    private ResponseEntity<ApiError> build(
+            HttpStatus status, String message, Map<String, String> fields) {
+        return ResponseEntity.status(status).body(new ApiError(
+                Instant.now(), status.value(), status.getReasonPhrase(), message, fields));
     }
 }

@@ -6,9 +6,8 @@ import com.frontline.tickets.exception.NotFoundException;
 import com.frontline.tickets.model.TicketType;
 import com.frontline.tickets.repository.EventRepository;
 import com.frontline.tickets.repository.TicketTypeRepository;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
+import org.springframework.stereotype.Service;
 
 @Service
 public class TicketTypeService {
@@ -23,19 +22,25 @@ public class TicketTypeService {
 
     public List<TicketTypeResponse> listForEvent(Long eventId) {
         requireEvent(eventId);
-        return ticketTypes.findByEventId(eventId).stream().map(TicketTypeService::toResponse).toList();
+        return ticketTypes.findByEventId(eventId).stream()
+                .map(this::toResponse)
+                .toList();
     }
 
-    public TicketTypeResponse get(Long eventId, Long id) { return toResponse(find(eventId, id)); }
+    public TicketTypeResponse get(Long eventId, Long id) {
+        return toResponse(find(eventId, id));
+    }
 
-    public TicketTypeResponse create(Long eventId, TicketTypeRequest r) {
+    public TicketTypeResponse create(Long eventId, TicketTypeRequest request) {
         requireEvent(eventId);
-        return toResponse(ticketTypes.save(new TicketType(null, eventId, r.name(), r.price(), r.capacity())));
+        return save(new TicketType(
+                null, eventId, request.name(), request.price(), request.capacity()));
     }
 
-    public TicketTypeResponse update(Long eventId, Long id, TicketTypeRequest r) {
+    public TicketTypeResponse update(Long eventId, Long id, TicketTypeRequest request) {
         find(eventId, id);
-        return toResponse(ticketTypes.save(new TicketType(id, eventId, r.name(), r.price(), r.capacity())));
+        return save(new TicketType(
+                id, eventId, request.name(), request.price(), request.capacity()));
     }
 
     public void delete(Long eventId, Long id) {
@@ -46,8 +51,9 @@ public class TicketTypeService {
     private TicketType find(Long eventId, Long id) {
         requireEvent(eventId);
         return ticketTypes.findById(id)
-                .filter(t -> t.getEventId().equals(eventId))
-                .orElseThrow(() -> new NotFoundException("Ticket type " + id + " not found for event " + eventId));
+                .filter(ticketType -> ticketType.eventId().equals(eventId))
+                .orElseThrow(() -> new NotFoundException(
+                        "Ticket type " + id + " not found for event " + eventId));
     }
 
     private void requireEvent(Long eventId) {
@@ -56,7 +62,16 @@ public class TicketTypeService {
         }
     }
 
-    static TicketTypeResponse toResponse(TicketType t) {
-        return new TicketTypeResponse(t.getId(), t.getEventId(), t.getName(), t.getPrice(), t.getCapacity());
+    private TicketTypeResponse save(TicketType ticketType) {
+        return toResponse(ticketTypes.save(ticketType));
+    }
+
+    private TicketTypeResponse toResponse(TicketType ticketType) {
+        return new TicketTypeResponse(
+                ticketType.id(),
+                ticketType.eventId(),
+                ticketType.name(),
+                ticketType.price(),
+                ticketType.capacity());
     }
 }

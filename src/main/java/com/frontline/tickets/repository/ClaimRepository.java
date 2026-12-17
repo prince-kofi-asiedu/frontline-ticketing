@@ -1,18 +1,17 @@
 package com.frontline.tickets.repository;
 
-import org.springframework.stereotype.Repository;
-
 import com.frontline.tickets.model.Claim;
-
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.stereotype.Repository;
 
 @Repository
 public class ClaimRepository {
+
     private final Map<Long, Claim> store = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
 
@@ -21,30 +20,22 @@ public class ClaimRepository {
     }
 
     public List<Claim> findByEventId(Long eventId) {
-        return store.values()
-                    .stream()
-                    .filter(claim -> claim.eventId()
-                                                .equals(eventId))
-                    .sorted(Comparator.comparing(Claim::id))
-                    .toList();
+        return store.values().stream()
+                .filter(claim -> claim.eventId().equals(eventId))
+                .sorted(Comparator.comparing(Claim::id))
+                .toList();
     }
 
     public Optional<Claim> findByIdempotencyKey(String key) {
-        return store.values()
-                    .stream()
-                    .filter(claim -> claim
-                                            .idempotencyKey()
-                                            .equals(key))
-                    .findFirst();
+        return store.values().stream()
+                .filter(claim -> claim.idempotencyKey().equals(key))
+                .findFirst();
     }
 
     public long countByTicketTypeId(Long ticketTypeId) {
-        return store.values()
-                    .stream()
-                    .filter(claim -> claim
-                                            .ticketTypeId()
-                                            .equals(ticketTypeId))
-                    .count();
+        return store.values().stream()
+                .filter(claim -> claim.ticketTypeId().equals(ticketTypeId))
+                .count();
     }
 
     public Claim add(Claim claim) {

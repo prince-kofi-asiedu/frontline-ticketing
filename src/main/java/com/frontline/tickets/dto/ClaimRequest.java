@@ -7,5 +7,4 @@ import jakarta.validation.constraints.NotNull;
 public record ClaimRequest(
         @NotNull Long ticketTypeId,
         @NotBlank String buyerName,
-        @NotBlank @Email String buyerEmail
-        ) { }
+        @NotBlank @Email String buyerEmail) {}
