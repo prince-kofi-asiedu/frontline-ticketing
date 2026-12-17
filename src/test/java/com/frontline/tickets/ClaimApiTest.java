@@ -23,6 +23,7 @@ class ClaimApiTest {
 
     private static final String CLAIMS = "/api/events/2/claims";
     private static final String FIRST_CLAIM = "http://localhost/api/events/2/claims/1";
+    private static final String STARTED = "Event 2 has already started, so ticket sales are closed";
 
     @Autowired
     private MockMvc mockMvc;
@@ -144,6 +145,54 @@ class ClaimApiTest {
                 .andExpect(jsonPath("$.fields.Idempotency-Key").value("is required"));
     }
 
+    @Test
+    void refusesAClaimAfterTheEventStarts() throws Exception {
+        moveEvent2To("2026-11-30T09:00:00");
+
+        claim("key-1")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value(STARTED));
+        mockMvc.perform(get(CLAIMS))
+                .andExpect(jsonPath("$._embedded").doesNotExist());
+    }
+
+    @Test
+    void refusesAClaimAtTheMomentTheEventStarts() throws Exception {
+        moveEvent2To("2026-12-01T12:00:00");
+
+        claim("key-1")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(STARTED));
+    }
+
+    @Test
+    void issuesATicketOneSecondBeforeTheEventStarts() throws Exception {
+        moveEvent2To("2026-12-01T12:00:01");
+
+        claim("key-1").andExpect(status().isCreated());
+    }
+
+    @Test
+    void aRetryAfterTheEventStartsReturnsTheFirstClaim() throws Exception {
+        claim("key-1");
+        moveEvent2To("2026-11-30T09:00:00");
+
+        claim("key-1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1));
+    }
+
+    @Test
+    void aSoldOutEventThatHasStartedIsRefusedAsStarted() throws Exception {
+        sellOutEvent2();
+        moveEvent2To("2026-11-30T09:00:00");
+
+        claim("key-6")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(STARTED));
+    }
+
     private void sellOutEvent2() throws Exception {
         for (int i = 1; i <= 5; i++) {
             claim("key-" + i).andExpect(status().isCreated());
@@ -155,5 +204,11 @@ class ClaimApiTest {
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"ticketTypeId\":3,\"buyerName\":\"Ama Mensah\",\"buyerEmail\":\"ama@example.com\"}"));
+    }
+
+    private void moveEvent2To(String startsAt) throws Exception {
+        mockMvc.perform(put("/api/events/2").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Tech in Kumasi\",\"venue\":\"Kumasi City Hall\",\"startsAt\":\"" + startsAt + "\"}"))
+                .andExpect(status().isOk());
     }
 }

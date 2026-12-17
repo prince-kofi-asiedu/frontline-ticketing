@@ -1,6 +1,7 @@
 package com.frontline.tickets.service;
 
 import com.frontline.tickets.dto.*;
+import com.frontline.tickets.exception.EventStartedException;
 import com.frontline.tickets.exception.IdempotencyKeyReusedException;
 import com.frontline.tickets.exception.NotFoundException;
 import com.frontline.tickets.exception.SoldOutException;
@@ -10,6 +11,7 @@ import jakarta.validation.Valid;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,6 +41,10 @@ public class ClaimService {
         }
         EventResponse event = events.get(eventId);
         TicketTypeResponse type = ticketTypes.get(eventId, request.ticketTypeId());
+
+        if (hasStarted(event)) {
+            throw new EventStartedException(eventId);
+        }
 
         // Is there a place left?
         if (!hasPlacesLeft(type)) {
@@ -72,6 +78,11 @@ public class ClaimService {
 
     public boolean hasPlacesLeft(TicketTypeResponse type) {
         return claims.countByTicketTypeId(type.id()) < type.capacity();
+    }
+
+    // Sales close at the exact start time
+    private boolean hasStarted(EventResponse event) {
+        return !LocalDateTime.now(clock).isBefore(event.startsAt());
     }
 
     private static boolean hasSameDetails(Claim claim, Long eventId, ClaimRequest request) {
