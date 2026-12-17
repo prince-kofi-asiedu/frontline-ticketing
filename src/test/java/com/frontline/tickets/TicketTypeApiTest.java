@@ -44,6 +44,10 @@ class TicketTypeApiTest {
         mockMvc.perform(put("/api/events/1/ticket-types/2").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("VIP"));
+        mockMvc.perform(get("/api/events/1/ticket-types/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("VIP"))
+                .andExpect(jsonPath("$.capacity").value(40));
     }
 
     @Test

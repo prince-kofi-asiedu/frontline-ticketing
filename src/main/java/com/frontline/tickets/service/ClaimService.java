@@ -2,11 +2,11 @@ package com.frontline.tickets.service;
 
 import com.frontline.tickets.dto.*;
 import com.frontline.tickets.exception.IdempotencyKeyReusedException;
+import com.frontline.tickets.exception.InvalidIdempotencyKeyException;
 import com.frontline.tickets.exception.NotFoundException;
 import com.frontline.tickets.exception.SoldOutException;
 import com.frontline.tickets.model.Claim;
 import com.frontline.tickets.repository.ClaimRepository;
-import jakarta.validation.Valid;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -25,7 +25,10 @@ public class ClaimService {
         this.ticketTypes = ticketTypes;
     }
 
-    public synchronized ClaimResult claim(Long eventId, String key, @Valid ClaimRequest request) {
+    public synchronized ClaimResult claim(Long eventId, String key, ClaimRequest request) {
+        if (key.isBlank()) {
+            throw new InvalidIdempotencyKeyException();
+        }
         Optional<Claim> existing = claims.findByIdempotencyKey(key);
         if (existing.isPresent()) {
             Claim claim = existing.get();
