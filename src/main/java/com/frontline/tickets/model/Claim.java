@@ -5,14 +5,14 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 
 public record Claim(Long id,
-                    String idempotencyKey ,
+                    String idempotencyKey,
                     Long eventId,
-                    Long ticketTypeId,
-                    String buyerName,
-                    String buyerEmail,
                     String eventName,
                     String venue,
                     LocalDateTime startsAt,
+                    Long ticketTypeId,
                     String ticketTypeName,
                     BigDecimal price,
+                    String buyerName,
+                    String buyerEmail,
                     Instant claimedAt) { }
