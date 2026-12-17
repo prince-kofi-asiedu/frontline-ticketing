@@ -41,13 +41,18 @@
         </module>
         <module name="WhitespaceAfter"/>
         <module name="SingleSpaceSeparator"/>
+        <module name="MethodParamPad"/>
+        <module name="ParenPad"/>
         <module name="EmptyLineSeparator">
             <property name="allowNoEmptyLineBetweenFields" value="true"/>
             <property name="allowMultipleEmptyLines" value="false"/>
         </module>
         <module name="DeclarationOrder"/>
         <module name="VisibilityModifier"/>
-        <module name="EmptyCatchBlock"/>
+        <!-- A comment alone does not count as handling the exception -->
+        <module name="EmptyBlock">
+            <property name="tokens" value="LITERAL_CATCH"/>
+        </module>
         <module name="MultipleVariableDeclarations"/>
         <module name="MethodLength">
             <property name="max" value="20"/>
