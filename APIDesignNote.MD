@@ -60,13 +60,13 @@ These are the answers to the POST request:
 | Code | Meaning |
 | --- | --- |
 | `201 Created` | A new ticket was issued. The `Location` header holds the URI of the claim |
-| `200 OK` | This is a retry. Here is the ticket you already have |
+| `200 OK` | This is a retry. Here is the ticket you already have. The `Location` header holds the URI of that claim |
 | `400 Bad Request` | The key is missing or blank, or a field in the body is wrong |
 | `404 Not Found` | The event or the ticket type does not exist |
 | `409 Conflict` | This ticket type is sold out, or the event has already started |
 | `422 Unprocessable Content` | This key was already used with different details |
 
-**Why does a retry get `200` and not `201`?** `201` means that the request created something. A retry creates nothing. The claim in the body is the same in both cases, so the website can show the ticket either way. The links may differ, because they show what the buyer can do now.
+**Why does a retry get `200` and not `201`?** `201` means that the request created something. A retry creates nothing. The claim in the body and the `Location` header are the same in both cases, so the website can show the ticket either way. The links may differ, because they show what the buyer can do now.
 
 Example of a successful answer:
 
@@ -168,7 +168,7 @@ The website creates one key per purchase and sends the same key on every retry. 
 | The first request got `400` or `404` | Nothing was saved, so the server checks the request again | 0 or 1 |
 | The first request was refused because it was sold out | The server checks again: `409`, or `201` if places were added | 0 or 1 |
 | The first request was refused because the event had started | The server checks again: `409`, or `201` if the event was moved to a later time | 0 or 1 |
-| The same key arrives with different details | `422` | 1 |
+| The same key arrives with different details, including a different event | `422` | 1 |
 | A new key arrives with the same details | `201`, because this is a second purchase | 2 |
 
 ## How the server handles a claim
@@ -197,6 +197,8 @@ The server cannot tell a retry from a new purchase by looking at the request alo
 **Why it makes POST safe to retry.** A normal POST creates something new each time. With the key, the first request creates the claim, and every later copy finds it. The buyer can lose the connection and retry many times with the same key, and still gets one ticket.
 
 **Why it still allows a second purchase.** A new purchase gets a new key, so the server treats it as a new claim. The buyer can use the same name and email address for both.
+
+**Why a key covers all events.** A key names one purchase, and a purchase is for one event. If the same key arrives for another event, the website has a bug, so the server answers `422`. If each event had its own keys, the server would issue a second ticket and hide the bug.
 
 **Why the key is saved with the claim.** The key lasts as long as the claim, so a late retry is still recognised. It also helps with disputes. Two claims with different keys were sent as two separate purchases.
 

@@ -13,6 +13,7 @@ import java.util.List;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.Link;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -54,12 +55,10 @@ public class ClaimController {
             @Valid @RequestBody ClaimRequest request) {
         ClaimResult result = claimService.claim(eventId, key, request);
         EntityModel<ClaimResponse> body = withSelfLink(result.claim()).add(nextSteps(eventId));
-        if (!result.created()) {
-            return ResponseEntity.ok(body);
-        }
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(result.claim().id()).toUri();
-        return ResponseEntity.created(location).body(body);
+        HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
+        return ResponseEntity.status(status).location(location).body(body);
     }
 
     private EntityModel<ClaimResponse> withSelfLink(ClaimResponse claim) {

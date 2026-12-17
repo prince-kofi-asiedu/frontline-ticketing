@@ -9,4 +9,4 @@ import java.math.BigDecimal;
 public record TicketTypeRequest(
         @NotBlank String name,
         @NotNull @DecimalMin("0.00") BigDecimal price,
-        @Min(1) int capacity) {}
+        @NotNull @Min(1) Integer capacity) {}

@@ -53,6 +53,7 @@ class ClaimApiTest {
         claim("key-1");
         claim("key-1")
                 .andExpect(status().isOk())
+                .andExpect(header().string("Location", FIRST_CLAIM))
                 .andExpect(jsonPath("$._links.self.href").value(FIRST_CLAIM));
     }
 
