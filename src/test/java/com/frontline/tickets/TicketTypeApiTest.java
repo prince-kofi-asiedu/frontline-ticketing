@@ -23,10 +23,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class TicketTypeApiTest {
 
+    private static final String BODY = "{\"name\":\"VIP\",\"price\":450.00,\"capacity\":40}";
+
     @Autowired
     private MockMvc mockMvc;
-
-    private static final String BODY = "{\"name\":\"VIP\",\"price\":450.00,\"capacity\":40}";
 
     @Test
     void listsTicketTypesForAnEvent() throws Exception {

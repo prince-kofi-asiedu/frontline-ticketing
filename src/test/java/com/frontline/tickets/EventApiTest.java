@@ -23,12 +23,12 @@ import org.springframework.test.web.servlet.MockMvc;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class EventApiTest {
 
-    @Autowired
-    private MockMvc mockMvc;
-
     private static final String BODY =
             "{\"name\":\"Afrobeats Live\",\"venue\":\"Cape Coast Castle grounds\","
                     + "\"startsAt\":\"2027-03-06T18:00:00\"}";
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @Test
     void listsEvents() throws Exception {
