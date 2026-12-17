@@ -9,7 +9,7 @@ import com.frontline.tickets.repository.ClaimRepository;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,11 +18,14 @@ public class ClaimService {
     private final ClaimRepository claims;
     private final EventService events;
     private final TicketTypeService ticketTypes;
+    private final Clock clock;
 
-    public ClaimService(ClaimRepository claims, EventService events, TicketTypeService ticketTypes) {
+    public ClaimService(ClaimRepository claims, EventService events, TicketTypeService ticketTypes,
+                        Clock clock) {
         this.claims = claims;
         this.events = events;
         this.ticketTypes = ticketTypes;
+        this.clock = clock;
     }
 
     public synchronized ClaimResult claim(Long eventId, String key, @Valid ClaimRequest request) {
@@ -43,7 +46,7 @@ public class ClaimService {
         }
 
         Claim saved = claims.add(new Claim(null, key, event.id(), event.name(), event.venue(), event.startsAt(),
-                type.id(), type.name(), type.price(), request.buyerName(), request.buyerEmail(), Instant.now()));
+                type.id(), type.name(), type.price(), request.buyerName(), request.buyerEmail(), clock.instant()));
         return new ClaimResult(toResponse(saved), true);
     }
 
