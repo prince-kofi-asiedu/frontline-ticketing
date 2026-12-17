@@ -223,6 +223,30 @@ class ClaimApiTest {
     }
 
     @Test
+    void rejectsAClaimWithoutItsDetails() throws Exception {
+        mockMvc.perform(post(CLAIMS)
+                        .header("Idempotency-Key", "key-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.ticketTypeId").exists())
+                .andExpect(jsonPath("$.fields.buyerName").exists())
+                .andExpect(jsonPath("$.fields.buyerEmail").exists());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"99, Event 99 not found", "1, Ticket type 3 not found for event 1"})
+    void refusesAClaimForAnUnknownEventOrAnotherEventsTicketType(long eventId, String message)
+            throws Exception {
+        mockMvc.perform(post("/api/events/" + eventId + "/claims")
+                        .header("Idempotency-Key", "key-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(TestRequests.CLAIM_BODY))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(message));
+    }
+
+    @Test
     void refusesAClaimAfterTheEventStarts() throws Exception {
         moveEvent2To("2026-11-30T09:00:00");
 

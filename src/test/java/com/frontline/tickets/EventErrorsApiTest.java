@@ -1,0 +1,39 @@
+package com.frontline.tickets;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class EventErrorsApiTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void doesNotUpdateAnUnknownEvent() throws Exception {
+        mockMvc.perform(put("/api/events/99")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Jazz","venue":"Accra","startsAt":"2027-03-06T18:00:00"}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Event 99 not found"));
+    }
+
+    @Test
+    void doesNotDeleteAnUnknownEvent() throws Exception {
+        mockMvc.perform(delete("/api/events/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Event 99 not found"));
+    }
+}
