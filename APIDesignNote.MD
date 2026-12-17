@@ -184,7 +184,7 @@ The website creates one key per purchase and sends the same key on every retry. 
 
 **Why is the start time checked before the capacity?** Someone can add places to a sold-out ticket type, but that does not help once the event has started. "Already started" is the more useful answer.
 
-**When exactly do sales close?** At `startsAt`. That field has no time zone, so the server reads it as local time in Ghana, wherever the server runs.
+**When exactly do sales close?** At `startsAt`. That field has no time zone, so the server reads it as local time in the zone that the `tickets.time-zone` property sets. The default is Ghana (`Africa/Accra`), and one zone applies to every event.
 
 **Why must steps 2 to 6 run for one request at a time?** Two requests could both count 4 of 5 tickets sold, and both save a claim. That would make 6 tickets. A lock makes the second request wait until the first has finished.
 

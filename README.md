@@ -11,7 +11,8 @@ request and response DTOs with validation, and a global error handler. It stores
 - **Claims.** A buyer can claim a ticket. If the website retries the request, the buyer gets the
   same ticket back, not a second one.
 - **Closing sales.** Sales of a ticket type stop when its tickets run out or the event starts. Start
-  times are local times in Ghana, wherever the server runs.
+  times are local times in one zone for the whole deployment. The `tickets.time-zone` property sets
+  it, and the default is Ghana (`Africa/Accra`).
 - **Links.** Responses tell the client where it can go next. See
   [Links in responses](#links-in-responses).
 
