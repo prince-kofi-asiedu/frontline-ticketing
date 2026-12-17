@@ -1,6 +1,8 @@
 package com.frontline.tickets;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -159,6 +161,42 @@ class ClaimApiTest {
                 .andExpect(jsonPath("$.message").value("This Idempotency-Key was already used with different details"));
         mockMvc.perform(get(CLAIMS))
                 .andExpect(jsonPath("$._embedded.claims.length()").value(1));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, 3, ama@example.com", "2, 1, ama@example.com", "2, 3, kofi@example.com"})
+    void refusesAKeyReusedForAnotherEventTicketTypeOrEmail(
+            long eventId, long ticketTypeId, String buyerEmail) throws Exception {
+        claim("key-1");
+
+        mockMvc.perform(post("/api/events/" + eventId + "/claims")
+                        .header("Idempotency-Key", "key-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"ticketTypeId":%d,"buyerName":"Ama Mensah","buyerEmail":"%s"}
+                                """.formatted(ticketTypeId, buyerEmail)))
+                .andExpect(status().is(422));
+    }
+
+    @Test
+    void doesNotFindAnUnknownClaim() throws Exception {
+        mockMvc.perform(get(CLAIMS + "/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Claim 99 not found for event 2"));
+    }
+
+    @Test
+    void doesNotFindAnotherEventsClaim() throws Exception {
+        claim("key-1");
+
+        mockMvc.perform(get("/api/events/1/claims/1")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void doesNotListClaimsForAnUnknownEvent() throws Exception {
+        mockMvc.perform(get("/api/events/99/claims"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Event 99 not found"));
     }
 
     @Test
