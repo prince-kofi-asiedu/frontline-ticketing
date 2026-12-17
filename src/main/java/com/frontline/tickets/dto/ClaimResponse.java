@@ -1,9 +1,12 @@
 package com.frontline.tickets.dto;
 
+import org.springframework.hateoas.server.core.Relation;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 
+@Relation(collectionRelation = "claims")
 public record ClaimResponse(Long id,
                             String idempotencyKey,
                             Long eventId,

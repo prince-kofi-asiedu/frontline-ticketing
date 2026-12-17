@@ -68,14 +68,14 @@ These are the answers to the POST request:
 | `409 Conflict` | This ticket type is sold out |
 | `422 Unprocessable Content` | This key was already used with different details |
 
-**Why does a retry get `200` and not `201`?** `201` means that the request created something. A retry creates nothing. The body is the same in both cases, so the website can show the ticket either way.
+**Why does a retry get `200` and not `201`?** `201` means that the request created something. A retry creates nothing. The claim in the body is the same in both cases, so the website can show the ticket either way. The links may differ, because they show what the buyer can do now.
 
 Example of a successful answer:
 
 ```http
 HTTP/1.1 201 Created
 Location: http://localhost:8080/api/events/2/claims/1
-Content-Type: application/json
+Content-Type: application/hal+json
 
 {
   "id": 1,
@@ -89,7 +89,12 @@ Content-Type: application/json
   "price": 300.00,
   "buyerName": "Ama Mensah",
   "buyerEmail": "ama@example.com",
-  "claimedAt": "2026-12-17T10:27:18Z"
+  "claimedAt": "2026-12-17T10:27:18Z",
+  "_links": {
+    "self": { "href": "http://localhost:8080/api/events/2/claims/1" },
+    "claim-ticket": { "href": "http://localhost:8080/api/events/2/claims" },
+    "ticket-types": { "href": "http://localhost:8080/api/events/2/ticket-types" }
+  }
 }
 ```
 
@@ -108,7 +113,46 @@ Content-Type: application/json
 }
 ```
 
-Both GET requests return `200`, or `404` when nothing is found. They keep working after an event is deleted, so its history stays readable. An existing event with no claims returns an empty list.
+Both GET requests return `200`, or `404` when nothing is found. They keep working after an event is deleted, so its history stays readable. An existing event with no claims returns `200` with links and no `_embedded` field.
+
+## The links in each response
+
+Each successful claim response has a `_links` field. It tells the website what the buyer can do next.
+
+The format is called HAL, so the content type is `application/hal+json`. If the website asks for `application/json`, it gets the same body with that content type.
+
+| Link | Where it goes | When it is there |
+| --- | --- | --- |
+| `self` | This claim, or this list | Always |
+| `claim-ticket` | `/api/events/{eventId}/claims` | Only if tickets are left |
+| `ticket-types` | `/api/events/{eventId}/ticket-types` | Only if tickets are left |
+
+Tickets are left when the event exists and at least one of its ticket types is not full.
+
+To use `claim-ticket`, send a POST request with a **new** idempotency key. The old key returns the old ticket.
+
+The list is an object, because a plain array has no place for links. Each claim in the list has only its own `self` link:
+
+```json
+{
+  "_embedded": {
+    "claims": [
+      { "id": 1, "_links": { "self": { "href": "http://localhost:8080/api/events/2/claims/1" } } }
+    ]
+  },
+  "_links": {
+    "self": { "href": "http://localhost:8080/api/events/2/claims" },
+    "claim-ticket": { "href": "http://localhost:8080/api/events/2/claims" },
+    "ticket-types": { "href": "http://localhost:8080/api/events/2/ticket-types" }
+  }
+}
+```
+
+This example shows only the `id` of the claim. The real response has all its fields.
+
+**Why is there no link to the event?** Someone can delete the event, and then the link would not work. The claim already has a copy of the event details.
+
+**Does `claim-ticket` promise a ticket?** No. Another buyer can take the last one first, so the server checks again when the POST arrives.
 
 ## What happens when the same request arrives twice
 

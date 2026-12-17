@@ -1,0 +1,117 @@
+package com.frontline.tickets;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import static org.hamcrest.Matchers.endsWith;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+// The links in claim responses. Event 2 has one ticket type (id 3) with 5 places.
+@SpringBootTest
+@AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class ClaimApiTest {
+
+    private static final String CLAIMS = "/api/events/2/claims";
+    private static final String FIRST_CLAIM = "http://localhost/api/events/2/claims/1";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void aNewClaimLinksToItselfAndTheNextSteps() throws Exception {
+        claim("key-1")
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", FIRST_CLAIM))
+                .andExpect(jsonPath("$.ticketTypeName").value("Conference pass"))
+                .andExpect(jsonPath("$._links.length()").value(3))
+                .andExpect(jsonPath("$._links.self.href").value(FIRST_CLAIM))
+                .andExpect(jsonPath("$._links.claim-ticket.href").value(endsWith(CLAIMS)))
+                .andExpect(jsonPath("$._links.ticket-types.href").value(endsWith("/api/events/2/ticket-types")));
+    }
+
+    @Test
+    void aRetryLinksToTheFirstClaim() throws Exception {
+        claim("key-1");
+        claim("key-1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.self.href").value(FIRST_CLAIM));
+    }
+
+    @Test
+    void aSoldOutEventOffersNoNextSteps() throws Exception {
+        sellOutEvent2();
+
+        mockMvc.perform(get(CLAIMS + "/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.length()").value(1))
+                .andExpect(jsonPath("$._links.self.href").value(FIRST_CLAIM));
+        mockMvc.perform(get(CLAIMS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.length()").value(1))
+                .andExpect(jsonPath("$._links.self.href").value(endsWith(CLAIMS)));
+    }
+
+    @Test
+    void aClaimForADeletedEventLinksOnlyToItself() throws Exception {
+        claim("key-1");
+        mockMvc.perform(delete("/api/events/2")).andExpect(status().isNoContent());
+
+        mockMvc.perform(get(CLAIMS + "/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.length()").value(1))
+                .andExpect(jsonPath("$._links.self.href").value(FIRST_CLAIM));
+    }
+
+    @Test
+    void claimingIsStillOfferedWhenAnotherTicketTypeHasPlaces() throws Exception {
+        sellOutEvent2();
+        mockMvc.perform(post("/api/events/2/ticket-types").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"VIP\",\"price\":450.00,\"capacity\":1}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get(CLAIMS + "/1"))
+                .andExpect(jsonPath("$._links.claim-ticket.href").value(endsWith(CLAIMS)));
+    }
+
+    @Test
+    void listsClaimsWithLinks() throws Exception {
+        claim("key-1");
+
+        mockMvc.perform(get(CLAIMS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.claims.length()").value(1))
+                .andExpect(jsonPath("$._embedded.claims[0]._links.length()").value(1))
+                .andExpect(jsonPath("$._embedded.claims[0]._links.self.href").value(FIRST_CLAIM))
+                .andExpect(jsonPath("$._links.length()").value(3))
+                .andExpect(jsonPath("$._links.claim-ticket.href").value(endsWith(CLAIMS)));
+    }
+
+    @Test
+    void anEventWithNoClaimsStillOffersClaiming() throws Exception {
+        mockMvc.perform(get(CLAIMS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded").doesNotExist())
+                .andExpect(jsonPath("$._links.claim-ticket.href").value(endsWith(CLAIMS)));
+    }
+
+    private void sellOutEvent2() throws Exception {
+        for (int i = 1; i <= 5; i++) {
+            claim("key-" + i).andExpect(status().isCreated());
+        }
+    }
+
+    private ResultActions claim(String key) throws Exception {
+        return mockMvc.perform(post(CLAIMS)
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ticketTypeId\":3,\"buyerName\":\"Ama Mensah\",\"buyerEmail\":\"ama@example.com\"}"));
+    }
+}

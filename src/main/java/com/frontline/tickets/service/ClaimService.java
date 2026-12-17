@@ -38,7 +38,7 @@ public class ClaimService {
         TicketTypeResponse type = ticketTypes.get(eventId, request.ticketTypeId());
 
         // Is there a place left?
-        if (claims.countByTicketTypeId(type.id()) >= type.capacity()) {
+        if (!hasPlacesLeft(type)) {
             throw new SoldOutException(eventId, type.id());
         }
 
@@ -62,6 +62,14 @@ public class ClaimService {
         return found.stream().map(ClaimService::toResponse).toList();
     }
 
+    public boolean hasTicketsLeft(Long eventId) {
+        return events.exists(eventId)
+                && ticketTypes.listForEvent(eventId).stream().anyMatch(this::hasPlacesLeft);
+    }
+
+    private boolean hasPlacesLeft(TicketTypeResponse type) {
+        return claims.countByTicketTypeId(type.id()) < type.capacity();
+    }
 
     private static boolean hasSameDetails(Claim claim, Long eventId, ClaimRequest request) {
         return claim.eventId().equals(eventId)
