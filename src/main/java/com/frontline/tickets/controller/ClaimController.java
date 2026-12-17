@@ -3,7 +3,6 @@ package com.frontline.tickets.controller;
 import com.frontline.tickets.dto.ClaimRequest;
 import com.frontline.tickets.dto.ClaimResponse;
 import com.frontline.tickets.dto.ClaimResult;
-import com.frontline.tickets.exception.InvalidIdempotencyKeyException;
 import com.frontline.tickets.service.ClaimService;
 import jakarta.validation.Valid;
 import org.springframework.hateoas.CollectionModel;
@@ -21,7 +20,7 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 @RestController
 @RequestMapping("/api/events/{eventId}/claims")
 public class ClaimController {
-    private ClaimService claimService;
+    private final ClaimService claimService;
 
     public ClaimController(ClaimService claimService) { this.claimService = claimService; }
 
@@ -43,9 +42,6 @@ public class ClaimController {
     public ResponseEntity<EntityModel<ClaimResponse>> create(@PathVariable Long eventId,
                                                              @RequestHeader("Idempotency-Key") String key,
                                                              @Valid @RequestBody ClaimRequest request) {
-        if (key.isBlank()) {
-            throw new InvalidIdempotencyKeyException();
-        }
         ClaimResult result = claimService.claim(eventId, key, request);
         EntityModel<ClaimResponse> body = withSelfLink(result.claim()).add(nextSteps(eventId));
         if (!result.created()) {

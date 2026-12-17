@@ -38,6 +38,9 @@ class EventApiTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/api/events/3")))
                 .andExpect(jsonPath("$.venue").value("Cape Coast Castle grounds"));
+        mockMvc.perform(get("/api/events/3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Afrobeats Live"));
     }
 
     @Test
@@ -46,6 +49,10 @@ class EventApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(2))
                 .andExpect(jsonPath("$.name").value("Afrobeats Live"));
+        mockMvc.perform(get("/api/events/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Afrobeats Live"))
+                .andExpect(jsonPath("$.venue").value("Cape Coast Castle grounds"));
     }
 
     @Test

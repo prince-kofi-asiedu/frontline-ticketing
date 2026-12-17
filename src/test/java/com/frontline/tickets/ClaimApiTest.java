@@ -116,6 +116,38 @@ class ClaimApiTest {
     }
 
     @Test
+    void aRetryAfterSellingOutReturnsTheFirstClaim() throws Exception {
+        sellOutEvent2();
+
+        claim("key-1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1));
+    }
+
+    @Test
+    void aRetryAfterTheEventIsDeletedReturnsTheFirstClaim() throws Exception {
+        claim("key-1");
+        mockMvc.perform(delete("/api/events/2")).andExpect(status().isNoContent());
+
+        claim("key-1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1));
+    }
+
+    @Test
+    void aClaimKeepsWhatTheBuyerWasSoldAfterTheTicketTypeChanges() throws Exception {
+        claim("key-1");
+        mockMvc.perform(put("/api/events/2/ticket-types/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Late pass\",\"price\":450.00,\"capacity\":5}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get(CLAIMS + "/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticketTypeName").value("Conference pass"))
+                .andExpect(jsonPath("$.price").value(300.00));
+    }
+
+    @Test
     void refusesAKeyReusedWithDifferentDetails() throws Exception {
         claim("key-1");
 
