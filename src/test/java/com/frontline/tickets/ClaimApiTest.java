@@ -107,6 +107,26 @@ class ClaimApiTest {
     }
 
     @Test
+    void claimResponsesNeverShowTheEmailOrTheKey() throws Exception {
+        claim("key-1")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.buyerEmail").doesNotExist())
+                .andExpect(jsonPath("$.idempotencyKey").doesNotExist());
+        claim("key-1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.buyerEmail").doesNotExist())
+                .andExpect(jsonPath("$.idempotencyKey").doesNotExist());
+        mockMvc.perform(get(CLAIMS + "/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.buyerEmail").doesNotExist())
+                .andExpect(jsonPath("$.idempotencyKey").doesNotExist());
+        mockMvc.perform(get(CLAIMS))
+                .andExpect(jsonPath("$._embedded.claims[0].id").value(1))
+                .andExpect(jsonPath("$._embedded.claims[0].buyerEmail").doesNotExist())
+                .andExpect(jsonPath("$._embedded.claims[0].idempotencyKey").doesNotExist());
+    }
+
+    @Test
     void anEventWithNoClaimsStillOffersClaiming() throws Exception {
         mockMvc.perform(get(CLAIMS))
                 .andExpect(status().isOk())

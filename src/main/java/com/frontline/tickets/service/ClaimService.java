@@ -119,7 +119,6 @@ public class ClaimService {
     private ClaimResponse toResponse(Claim claim) {
         return new ClaimResponse(
                 claim.id(),
-                claim.idempotencyKey(),
                 claim.eventId(),
                 claim.eventName(),
                 claim.venue(),
@@ -128,7 +127,6 @@ public class ClaimService {
                 claim.ticketTypeName(),
                 claim.price(),
                 claim.buyerName(),
-                claim.buyerEmail(),
                 claim.claimedAt());
     }
 }
